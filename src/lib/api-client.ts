@@ -23,8 +23,13 @@ export async function apiRequest<T>(
   try {
     response = await fetch(path, {
       method,
-      headers: { "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      // For a FormData upload the browser sets the content type by itself.
+      ...(body instanceof FormData
+        ? { body }
+        : {
+            headers: { "Content-Type": "application/json" },
+            body: body === undefined ? undefined : JSON.stringify(body),
+          }),
     });
   } catch {
     throw new ApiError("Could not reach the server. Check your connection");

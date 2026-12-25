@@ -24,7 +24,11 @@ export const joinClassroomSchema = z.strictObject({ code: joinCodeSchema });
 
 const batchFields = z.strictObject({
   // Examples: 2026B1, 2027B3
-  name: z.string().trim().min(2).max(50),
+  name: z
+    .string()
+    .trim()
+    .min(2, "Enter at least 2 characters")
+    .max(50, "Use at most 50 characters"),
   description: descriptionSchema.nullable().optional(),
   startDate: dateSchema.nullable().optional(),
   endDate: dateSchema.nullable().optional(),

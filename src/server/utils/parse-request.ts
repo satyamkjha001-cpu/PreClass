@@ -21,6 +21,36 @@ export async function parseBody<Schema extends z.ZodType>(
   return schema.parse(body);
 }
 
+/**
+ * Reads an uploaded form and validates it. The size is checked before the
+ * body is read, so an oversized upload never fills the server's memory.
+ */
+export async function parseForm<Schema extends z.ZodType>(
+  request: NextRequest,
+  schema: Schema,
+  maxBytes: number,
+): Promise<z.output<Schema>> {
+  const size = Number(request.headers.get("content-length"));
+
+  if (!size) {
+    throw new AppError("Upload size is missing", 411, "LENGTH_REQUIRED");
+  }
+
+  if (size > maxBytes) {
+    throw new AppError("The upload is too large", 413, "UPLOAD_TOO_LARGE");
+  }
+
+  let form: FormData;
+
+  try {
+    form = await request.formData();
+  } catch {
+    throw new AppError("The upload could not be read", 400, "INVALID_FORM");
+  }
+
+  return schema.parse(Object.fromEntries(form));
+}
+
 /** Validates the URL query string. */
 export function parseQuery<Schema extends z.ZodType>(
   request: NextRequest,

@@ -5,6 +5,7 @@ import {
   assertCanManageBatch,
   getBatch,
 } from "@/modules/batches/batches.service";
+import { deleteWithFiles } from "@/modules/documents/document-files";
 import { prisma } from "@/server/db/prisma";
 import { NotFoundError } from "@/server/errors/app-error";
 import type { AuthUser } from "@/server/middleware/authentication";
@@ -120,8 +121,10 @@ export async function updateCourse(
   return prisma.course.update({ where: { id }, data: input });
 }
 
-/** Also deletes the course's topics, lessons and revision material. */
+/** Also deletes the course's topics, lessons, revision material and PDFs. */
 export async function deleteCourse(user: AuthUser, id: string) {
   await assertCanManageCourse(user, id);
-  await prisma.course.delete({ where: { id } });
+  await deleteWithFiles({ lesson: { topic: { courseId: id } } }, () =>
+    prisma.course.delete({ where: { id } }),
+  );
 }

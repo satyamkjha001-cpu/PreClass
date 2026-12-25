@@ -63,7 +63,7 @@ Teachers (account required):
 - `/teacher`: classrooms and their codes
 - `/teacher/classrooms/[classroomId]`: classroom code and courses
 - `/teacher/courses/[courseId]`: topics, and the classes of each topic
-- `/teacher/classes/[classId]`: prerequisites and revision material
+- `/teacher/classes/[classId]`: PDFs, prerequisites and revision material
 
 Students (no account, only a classroom code):
 
@@ -93,6 +93,9 @@ A "classroom" on screen is a `Batch` in the code, and a "class" is a `Lesson`.
 | `/api/topics/[id]/lessons` | GET, POST |
 | `/api/lessons/[id]` | GET, PATCH, DELETE |
 | `/api/lessons/[id]/revisions` | GET, POST |
+| `/api/lessons/[id]/documents` | GET, POST (form upload) |
+| `/api/documents/[id]` | PATCH, DELETE |
+| `/api/documents/[id]/file` | GET |
 | `/api/revisions/[id]` | GET, PATCH, DELETE |
 | `/api/revisions/[id]/status` | POST |
 
@@ -107,7 +110,7 @@ Each folder in `src/modules` has `schemas/` (Zod validation) and a service
 npm test
 ```
 
-The integration test is skipped unless `TEST_DATABASE_URL` points to a separate
+The integration tests are skipped unless `TEST_DATABASE_URL` points to a separate
 PostgreSQL database that already has the schema.
 
 ## Project status

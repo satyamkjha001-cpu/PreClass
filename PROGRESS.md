@@ -43,6 +43,7 @@
 - [x] Topic prerequisites with cycle detection.
 - [x] Revision review, approval and publication workflow.
 - [x] First database migration.
+- [x] Private PDF upload with text stored page by page.
 - [x] Unit tests, and an integration test of the teacher-to-student journey.
 
 ### Pending
@@ -51,13 +52,13 @@
 - [x] Student pages: enter by code, browse by topic and class, revise.
 - [ ] Login rate limiting.
 - [ ] Email verification.
-- [ ] Document upload and storage (validation schema only so far).
+- [ ] Cloudflare R2 storage (needed before going online).
+- [ ] Text from scanned PDFs.
 - [ ] AI chat (validation schemas only so far; `Conversation` still requires a
       student account, so it needs a schema change).
 
 ## Later phases
 
-- PDF uploads and processing.
 - Topic and prerequisite catalog.
 - AI-assisted prerequisite matching.
 - AI revision generation.

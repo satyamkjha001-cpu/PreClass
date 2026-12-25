@@ -47,6 +47,12 @@ const envSchema = z
     COOKIE_SECURE: z
       .enum(["true", "false"])
       .optional(),
+
+    // Folder for uploaded PDFs. It must never be inside "public".
+    STORAGE_DIR: z
+      .string()
+      .min(1)
+      .default("storage"),
   })
   .transform((env) => ({
     ...env,

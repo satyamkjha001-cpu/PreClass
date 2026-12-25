@@ -51,6 +51,14 @@ export function viewableLesson(viewer: Viewer): Prisma.LessonWhereInput {
   };
 }
 
+/** Students only see PDFs the teacher has shown to them. */
+export function viewableDocument(viewer: Viewer): Prisma.DocumentWhereInput {
+  return {
+    lesson: viewableLesson(viewer),
+    ...(viewer.role === "STUDENT" && { isPublished: true }),
+  };
+}
+
 /** Students only see revision material a teacher has published. */
 export function viewableRevision(
   viewer: Viewer,

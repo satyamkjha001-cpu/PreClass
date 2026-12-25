@@ -6,4 +6,10 @@ Responsibilities:
 - Document processing status.
 - Extracted text and source-page references.
 
-Heavy PDF processing will be handled by background workers.
+Text is extracted during the upload, page by page, into `DocumentPage`. This is
+fast enough for the 300-page limit, so there are no background workers.
+
+Files are private. They live in `STORAGE_DIR` and are only served by
+`/api/documents/[id]/file`, which checks access every time. Most hosting
+services delete local files, so `src/server/storage/file-storage.ts` must be
+switched to Cloudflare R2 before going online.

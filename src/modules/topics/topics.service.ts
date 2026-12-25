@@ -4,6 +4,7 @@ import {
   assertCanManageCourse,
   getCourse,
 } from "@/modules/courses/courses.service";
+import { deleteWithFiles } from "@/modules/documents/document-files";
 import { prisma } from "@/server/db/prisma";
 import { ConflictError, NotFoundError } from "@/server/errors/app-error";
 import type { AuthUser } from "@/server/middleware/authentication";
@@ -86,10 +87,12 @@ export async function updateTopic(
   return prisma.topic.update({ where: { id }, data: input });
 }
 
-/** Also deletes the topic's lessons and revision material. */
+/** Also deletes the topic's lessons, revision material and PDFs. */
 export async function deleteTopic(user: AuthUser, id: string) {
   await getManageableTopic(user, id);
-  await prisma.topic.delete({ where: { id } });
+  await deleteWithFiles({ lesson: { topicId: id } }, () =>
+    prisma.topic.delete({ where: { id } }),
+  );
 }
 
 /** Links a prerequisite to a topic, or updates the existing link. */

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { deleteWithFiles } from "@/modules/documents/document-files";
 import { getManageableTopic, getTopic } from "@/modules/topics/topics.service";
 import { prisma } from "@/server/db/prisma";
 import { NotFoundError } from "@/server/errors/app-error";
@@ -68,8 +69,10 @@ export async function updateLesson(
   return prisma.lesson.update({ where: { id }, data: input });
 }
 
-/** Also deletes the lesson's documents and revision material. */
+/** Also deletes the lesson's PDFs and revision material. */
 export async function deleteLesson(user: AuthUser, id: string) {
   await assertCanManageLesson(user, id);
-  await prisma.lesson.delete({ where: { id } });
+  await deleteWithFiles({ lessonId: id }, () =>
+    prisma.lesson.delete({ where: { id } }),
+  );
 }

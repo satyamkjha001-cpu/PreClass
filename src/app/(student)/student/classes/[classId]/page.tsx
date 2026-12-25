@@ -1,7 +1,14 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import AppShell from "@/components/layout/AppShell";
-import { BackLink, Card, EmptyState, Loading } from "@/components/shared/ui";
+import {
+  BackLink,
+  Card,
+  EmptyState,
+  Loading,
+  PdfLink,
+} from "@/components/shared/ui";
+import { listDocuments } from "@/modules/documents/documents.service";
 import { getLesson } from "@/modules/lessons/lessons.service";
 import { listRevisionContents } from "@/modules/revisions/revisions.service";
 import { getTopic } from "@/modules/topics/topics.service";
@@ -19,8 +26,9 @@ async function ClassDetails({ params }: ClassPageProps) {
   const viewer = await getStudentViewer();
   const classId = parsePageId((await params).classId);
   const lesson = await orNotFound(getLesson(viewer, classId));
-  const [topic, revisions] = await Promise.all([
+  const [topic, documents, revisions] = await Promise.all([
     orNotFound(getTopic(viewer, lesson.topicId)),
+    orNotFound(listDocuments(viewer, classId)),
     listRevisionContents(viewer, classId),
   ]);
 
@@ -59,6 +67,25 @@ async function ClassDetails({ params }: ClassPageProps) {
                 ),
               )}
             </ol>
+          </Card>
+        </section>
+      )}
+
+      {documents.length > 0 && (
+        <section className="mt-10">
+          <h2 className="mb-4 text-lg font-semibold">Lecture PDFs</h2>
+          <Card>
+            <ul className="space-y-3">
+              {documents.map(({ id, title, pageCount }) => (
+                <li key={id}>
+                  <PdfLink id={id} title={title} />
+                  <span className="text-sm text-slate-500">
+                    {" "}
+                    — pages: {pageCount}
+                  </span>
+                </li>
+              ))}
+            </ul>
           </Card>
         </section>
       )}

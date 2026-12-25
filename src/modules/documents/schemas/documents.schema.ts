@@ -1,12 +1,10 @@
 import { z } from "zod";
 import { titleSchema } from "@/lib/validations/common.schema";
 
-// Validation only: upload, storage and processing are not implemented yet.
-
 export const MAX_DOCUMENT_BYTES = 20 * 1024 * 1024; // 20 MB
 
-// The MIME type is supplied by the browser and can be faked. The upload
-// service must also check that the file content starts with "%PDF-".
+// The browser supplies the MIME type and it can be faked, so pdf-text.ts also
+// checks the content of the file.
 export const uploadDocumentSchema = z.strictObject({
   title: titleSchema,
   file: z
@@ -16,4 +14,9 @@ export const uploadDocumentSchema = z.strictObject({
     .mime("application/pdf", "Only PDF files are allowed"),
 });
 
+export const updateDocumentSchema = z.strictObject({
+  isPublished: z.boolean(),
+});
+
+export type UpdateDocumentInput = z.infer<typeof updateDocumentSchema>;
 export type UploadDocumentInput = z.infer<typeof uploadDocumentSchema>;

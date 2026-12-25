@@ -33,7 +33,11 @@ export const emailSchema = z
   .pipe(z.email("Please provide a valid email address").max(254));
 
 // Building blocks shared by the module schemas.
-export const titleSchema = z.string().trim().min(2).max(150);
+export const titleSchema = z
+  .string()
+  .trim()
+  .min(2, "Enter at least 2 characters")
+  .max(150, "Use at most 150 characters");
 export const descriptionSchema = z.string().trim().max(2000);
 export const orderSchema = z.number().int().min(0).max(10_000);
 export const minutesSchema = z.number().int().min(1).max(1440);

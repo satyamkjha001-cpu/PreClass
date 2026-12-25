@@ -45,3 +45,6 @@ next-env.d.ts
 
 # Prisma generated client
 /src/generated/prisma/
+
+# Uploaded PDFs (private)
+/storage/

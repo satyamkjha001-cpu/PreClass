@@ -3,15 +3,19 @@ model Document {
 
   title    String
   fileName String
-  fileUrl  String
   mimeType String
+
+  // Finds the private file in storage. It must never be sent to a browser.
+  storageKey String @unique
 
   fileSizeBytes Int
   pageCount     Int?
 
   status DocumentStatus @default(UPLOADED)
 
-  extractedText String? @db.Text
+  // Students can only open the PDF when the teacher shows it to them.
+  isPublished Boolean @default(false)
+
   failureReason String? @db.Text
 
   processedAt DateTime? @db.Timestamptz(3)
@@ -22,6 +26,7 @@ model Document {
   uploadedById String @db.Uuid
   uploadedBy   User   @relation("DocumentUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
 
+  pages          DocumentPage[]
   messageSources MessageSource[]
 
   createdAt DateTime @default(now()) @db.Timestamptz(3)
@@ -31,4 +36,17 @@ model Document {
   @@index([uploadedById])
   @@index([status])
   @@map("documents")
+}
+
+// The text of one page, so AI answers can point to the exact page.
+model DocumentPage {
+  id         String @id @default(uuid()) @db.Uuid
+  pageNumber Int
+  text       String @db.Text
+
+  documentId String   @db.Uuid
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, pageNumber])
+  @@map("document_pages")
 }

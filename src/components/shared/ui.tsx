@@ -19,6 +19,20 @@ export function EmptyState({ children }: { children: ReactNode }) {
   );
 }
 
+/** Opens a PDF in a new tab. The server checks access on every request. */
+export function PdfLink({ id, title }: { id: string; title: string }) {
+  return (
+    <a
+      href={`/api/documents/${id}/file`}
+      target="_blank"
+      rel="noopener"
+      className="font-medium text-indigo-600"
+    >
+      {title}
+    </a>
+  );
+}
+
 export function BackLink({ href, children }: { href: string; children: ReactNode }) {
   return (
     <Link href={href} className="text-sm font-medium text-indigo-600">

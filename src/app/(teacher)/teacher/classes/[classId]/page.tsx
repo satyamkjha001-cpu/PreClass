@@ -2,7 +2,15 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import AppShell from "@/components/layout/AppShell";
 import ActionButton from "@/components/shared/ActionButton";
-import { BackLink, Card, EmptyState, Loading } from "@/components/shared/ui";
+import {
+  BackLink,
+  Card,
+  EmptyState,
+  Loading,
+  PdfLink,
+} from "@/components/shared/ui";
+import UploadPdfForm from "@/modules/documents/components/UploadPdfForm";
+import { listDocuments } from "@/modules/documents/documents.service";
 import { getLesson } from "@/modules/lessons/lessons.service";
 import MaterialActions, {
   STATUS_LABELS,
@@ -26,8 +34,9 @@ async function ClassDetails({ params }: ClassPageProps) {
   const classId = parsePageId((await params).classId);
   const lesson = await orNotFound(getLesson(user, classId));
   const topic = await orNotFound(getTopic(user, lesson.topicId));
-  const [courseTopics, materials] = await Promise.all([
+  const [courseTopics, documents, materials] = await Promise.all([
     listTopics(user, topic.courseId),
+    listDocuments(user, classId),
     listRevisionContents(user, classId),
   ]);
 
@@ -53,6 +62,55 @@ async function ClassDetails({ params }: ClassPageProps) {
         >
           {lesson.isPublished ? "Hide class" : "Publish class"}
         </ActionButton>
+      </div>
+
+      <h2 className="mt-10 mb-4 text-lg font-semibold">Lecture PDFs</h2>
+      <div className="grid items-start gap-8 lg:grid-cols-[1fr_20rem]">
+        {documents.length === 0 ? (
+          <EmptyState>No PDFs yet.</EmptyState>
+        ) : (
+          <ul className="space-y-3">
+            {documents.map((document) => (
+              <li key={document.id}>
+                <Card>
+                  <PdfLink id={document.id} title={document.title} />
+                  <p className="mt-1 text-sm text-slate-500">
+                    Pages: {document.pageCount} ·{" "}
+                    {document.isPublished
+                      ? "Visible to students"
+                      : "Hidden from students"}
+                  </p>
+                  {document.failureReason && (
+                    <p className="mt-1 text-sm text-amber-700">
+                      {document.failureReason}
+                    </p>
+                  )}
+                  <div className="mt-3 flex gap-2">
+                    <ActionButton
+                      path={`/api/documents/${document.id}`}
+                      method="PATCH"
+                      body={{ isPublished: !document.isPublished }}
+                    >
+                      {document.isPublished
+                        ? "Hide from students"
+                        : "Show to students"}
+                    </ActionButton>
+                    <ActionButton
+                      path={`/api/documents/${document.id}`}
+                      method="DELETE"
+                      confirmMessage={`Delete ${document.title}? This cannot be undone.`}
+                    >
+                      Delete
+                    </ActionButton>
+                  </div>
+                </Card>
+              </li>
+            ))}
+          </ul>
+        )}
+        <Card>
+          <UploadPdfForm lessonId={classId} />
+        </Card>
       </div>
 
       <h2 className="mt-10 mb-1 text-lg font-semibold">Revise first</h2>
