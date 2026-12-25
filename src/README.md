@@ -21,7 +21,8 @@ AI suggests. Teachers approve. Students learn.
 
 ## Development
 
-You need Node.js and Docker Desktop.
+You need Node.js and a running PostgreSQL server with an empty `preclass`
+database.
 
 1. Create your environment file, then fill in the values it describes:
 
@@ -35,11 +36,7 @@ cp .env.example .env
 npm install
 ```
 
-3. Start PostgreSQL and create the tables:
-
-```bash
-npm run db:up
-```
+3. Create the tables:
 
 ```bash
 npm run db:deploy
