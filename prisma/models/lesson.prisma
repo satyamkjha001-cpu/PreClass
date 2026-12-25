@@ -1,0 +1,54 @@
+model Lesson {
+  id          String  @id @default(uuid()) @db.Uuid
+  title       String
+  description String? @db.Text
+  content     String? @db.Text
+
+  order           Int     @default(0)
+  durationMinutes Int?
+  isPublished     Boolean @default(false)
+
+  topicId String @db.Uuid
+  topic   Topic  @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  documents         Document[]
+  revisionMaterials RevisionMaterial[]
+  conversations     Conversation[]
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([topicId])
+  @@index([isPublished])
+  @@map("lessons")
+}
+
+model RevisionMaterial {
+  id      String @id @default(uuid()) @db.Uuid
+  title   String
+  content String @db.Text
+
+  status RevisionStatus @default(DRAFT)
+
+  aiModel String?
+
+  lessonId String @db.Uuid
+  lesson   Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  createdById String @db.Uuid
+  createdBy   User   @relation("RevisionCreator", fields: [createdById], references: [id], onDelete: Restrict)
+
+  reviewedById String? @db.Uuid
+  reviewedBy   User?   @relation("RevisionReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  reviewedAt  DateTime? @db.Timestamptz(3)
+  publishedAt DateTime? @db.Timestamptz(3)
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([lessonId])
+  @@index([status])
+  @@index([createdById])
+  @@map("revision_materials")
+}

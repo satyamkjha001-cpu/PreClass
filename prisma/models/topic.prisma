@@ -1,0 +1,48 @@
+model Topic {
+  id          String  @id @default(uuid()) @db.Uuid
+  title       String
+  description String? @db.Text
+
+  order            Int  @default(0)
+  estimatedMinutes Int?
+
+  courseId String @db.Uuid
+  course   Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  lessons Lesson[]
+
+  // Topics required before studying this topic
+  prerequisites TopicPrerequisite[] @relation("TopicPrerequisites")
+
+  // Topics that require this topic
+  requiredBy TopicPrerequisite[] @relation("PrerequisiteOf")
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@unique([courseId, title])
+  @@index([courseId])
+  @@map("topics")
+}
+
+model TopicPrerequisite {
+  id String @id @default(uuid()) @db.Uuid
+
+  topicId String @db.Uuid
+  topic   Topic  @relation("TopicPrerequisites", fields: [topicId], references: [id], onDelete: Cascade)
+
+  prerequisiteTopicId String @db.Uuid
+  prerequisiteTopic   Topic  @relation("PrerequisiteOf", fields: [prerequisiteTopicId], references: [id], onDelete: Cascade)
+
+  status      PrerequisiteStatus @default(FOUND)
+  confidence  Float?
+  explanation String?            @db.Text
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([topicId, prerequisiteTopicId])
+  @@index([topicId])
+  @@index([prerequisiteTopicId])
+  @@index([status])
+  @@map("topic_prerequisites")
+}

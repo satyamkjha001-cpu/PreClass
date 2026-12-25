@@ -1,0 +1,23 @@
+model MessageSource {
+  id String @id @default(uuid()) @db.Uuid
+
+  messageId String      @db.Uuid
+  message   ChatMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  documentId String   @db.Uuid
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  pageNumber Int
+  chunkIndex Int @default(0)
+
+  snippet String? @db.Text
+
+  relevanceScore Float?
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([messageId, documentId, pageNumber, chunkIndex])
+  @@index([messageId])
+  @@index([documentId])
+  @@map("message_sources")
+}

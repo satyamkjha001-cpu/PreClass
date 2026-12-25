@@ -1,0 +1,44 @@
+enum UserRole {
+  TEACHER
+  STUDENT
+  ADMIN
+}
+
+enum BatchStatus {
+  ACTIVE
+  COMPLETED
+  ARCHIVED
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  INACTIVE
+  REMOVED
+}
+
+enum DocumentStatus {
+  UPLOADED
+  PROCESSING
+  PROCESSED
+  FAILED
+}
+
+enum RevisionStatus {
+  DRAFT
+  IN_REVIEW
+  APPROVED
+  PUBLISHED
+  REJECTED
+}
+
+enum PrerequisiteStatus {
+  FOUND
+  WEAK_MATCH
+  MISSING
+}
+
+enum ChatMessageRole {
+  STUDENT
+  ASSISTANT
+  SYSTEM
+}

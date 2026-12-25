@@ -1,0 +1,63 @@
+# PreClass Development Progress
+
+## Phase 1 — Project Foundation
+
+### Completed
+
+- [x] Next.js project initialized.
+- [x] TypeScript configured.
+- [x] Tailwind CSS configured.
+- [x] shadcn/ui initialized.
+- [x] Initial dependencies installed.
+- [x] ESLint configured.
+- [x] Initial lint, TypeScript and production build passed.
+- [x] Application directory structure created.
+- [x] Initial teacher login interface scaffolded.
+- [x] Initial teacher dashboard scaffolded.
+- [x] Initial student entry interface scaffolded.
+- [x] Application liveness endpoint scaffolded.
+- [x] Initial project documentation created.
+
+### Pending
+
+- [x] Inspect existing PostgreSQL installation.
+- [x] Verify Docker and PostgreSQL status.
+- [x] Configure Prisma using the verified database environment.
+- [x] Configure environment validation with Zod.
+- [x] Implement reusable database client.
+- [x] Test actual database connectivity.
+- [x] Add database-aware health checks.
+- [ ] Complete frontend foundation.
+- [x] Run final lint verification.
+- [x] Run final TypeScript verification.
+- [x] Run final production build.
+
+## Phase 2 — Backend modules
+
+### Completed (API only, no user interface yet)
+
+- [x] Registration, login, logout and session cookie.
+- [x] Role and batch-level authorization.
+- [x] Profile, batches, enrollments, courses, topics and lessons.
+- [x] Topic prerequisites with cycle detection.
+- [x] Revision review, approval and publication workflow.
+- [x] First database migration.
+- [x] Unit tests, and an integration test of the teacher-to-student journey.
+
+### Pending
+
+- [ ] Connect the login, teacher and student pages to the API.
+- [ ] Login rate limiting.
+- [ ] Email verification.
+- [ ] Document upload and storage (validation schema only so far).
+- [ ] AI chat (validation schemas only so far).
+
+## Later phases
+
+- PDF uploads and processing.
+- Topic and prerequisite catalog.
+- AI-assisted prerequisite matching.
+- AI revision generation.
+- Student revision experience.
+- Background processing.
+- Testing and deployment.
