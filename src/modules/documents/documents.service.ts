@@ -2,6 +2,7 @@ import "server-only";
 
 import {
   assertCanManageLesson,
+  assertCanManageLessons,
   getLesson,
 } from "@/modules/lessons/lessons.service";
 import { prisma } from "@/server/db/prisma";
@@ -14,8 +15,10 @@ import {
 } from "@/server/middleware/authorization";
 import { fileStorage } from "@/server/storage/file-storage";
 import { deleteWithFiles } from "./document-files";
+import { downloadGooglePdf } from "./google-link";
 import { extractPdfPages } from "./pdf-text";
 import type {
+  ImportDocumentInput,
   UpdateDocumentInput,
   UploadDocumentInput,
 } from "./schemas/documents.schema";
@@ -56,11 +59,6 @@ export async function listDocuments(viewer: Viewer, lessonId: string) {
   });
 }
 
-/**
- * Stores a PDF and its text. Files that cannot be opened are refused. A PDF
- * without text (a scan) is kept, because people can still read it, but it is
- * marked FAILED because the AI has nothing to work with.
- */
 export async function uploadDocument(
   user: AuthUser,
   lessonId: string,
@@ -68,35 +66,90 @@ export async function uploadDocument(
 ) {
   await assertCanManageLesson(user, lessonId);
 
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  const pages = await extractPdfPages(bytes);
-  const hasText = pages.some((text) => text.length > 0);
-  const storageKey = await fileStorage.save(bytes, "pdf");
+  const [document] = await storePdf(user, [lessonId], {
+    title,
+    fileName: file.name,
+    bytes: new Uint8Array(await file.arrayBuffer()),
+    isPublished: false,
+  });
+
+  return document;
+}
+
+/**
+ * Copies a PDF from Google into one or more classes. Later changes to the
+ * Google file do not change the copies.
+ */
+export async function importDocument(
+  user: AuthUser,
+  { url, title, lessonIds, isPublished }: ImportDocumentInput,
+) {
+  // Checked before the download, so only a teacher's own classes start one.
+  await assertCanManageLessons(user, lessonIds);
+
+  return storePdf(user, lessonIds, {
+    title,
+    fileName: `${title}.pdf`,
+    bytes: await downloadGooglePdf(url),
+    isPublished,
+  });
+}
+
+type PdfInput = {
+  title: string;
+  fileName: string;
+  bytes: Uint8Array<ArrayBuffer>;
+  isPublished: boolean;
+};
+
+/**
+ * Stores a PDF and its text in each class. Files that cannot be opened are
+ * refused. A PDF without text (a scan) is kept, because people can still read
+ * it, but it is marked FAILED because the AI has nothing to work with.
+ */
+async function storePdf(
+  user: AuthUser,
+  lessonIds: string[],
+  { title, fileName, bytes, isPublished }: PdfInput,
+) {
+  const texts = await extractPdfPages(bytes);
+  const hasText = texts.some((text) => text.length > 0);
+  const pages = texts.map((text, index) => ({ pageNumber: index + 1, text }));
+  const storageKeys: string[] = [];
 
   try {
-    return await prisma.document.create({
-      data: {
-        title,
-        fileName: file.name.slice(0, 255),
-        storageKey,
-        mimeType: "application/pdf",
-        fileSizeBytes: bytes.byteLength,
-        pageCount: pages.length,
-        status: hasText ? "PROCESSED" : "FAILED",
-        failureReason: hasText
-          ? null
-          : "No readable text found. This may be a scanned PDF",
-        processedAt: new Date(),
-        lessonId,
-        uploadedById: user.id,
-        pages: {
-          create: pages.map((text, index) => ({ pageNumber: index + 1, text })),
-        },
-      },
-      select: publicDocumentSelect,
-    });
+    // Every class gets its own file, so deleting one never affects another.
+    for (let copy = 0; copy < lessonIds.length; copy++) {
+      storageKeys.push(await fileStorage.save(bytes, "pdf"));
+    }
+
+    return await prisma.$transaction(
+      lessonIds.map((lessonId, index) =>
+        prisma.document.create({
+          data: {
+            title,
+            fileName: fileName.slice(0, 255),
+            storageKey: storageKeys[index],
+            mimeType: "application/pdf",
+            fileSizeBytes: bytes.byteLength,
+            pageCount: pages.length,
+            status: hasText ? "PROCESSED" : "FAILED",
+            failureReason: hasText
+              ? null
+              : "No readable text found. This may be a scanned PDF",
+            processedAt: new Date(),
+            isPublished,
+            lessonId,
+            uploadedById: user.id,
+            pages: { create: pages },
+          },
+          select: publicDocumentSelect,
+        }),
+      ),
+    );
   } catch (error) {
-    await fileStorage.delete(storageKey); // Do not leave an unused file.
+    // Do not leave unused files.
+    await Promise.allSettled(storageKeys.map((key) => fileStorage.delete(key)));
     throw error;
   }
 }

@@ -9,9 +9,13 @@ import {
   Loading,
   PdfLink,
 } from "@/components/shared/ui";
+import ImportPdfForm from "@/modules/documents/components/ImportPdfForm";
 import UploadPdfForm from "@/modules/documents/components/UploadPdfForm";
 import { listDocuments } from "@/modules/documents/documents.service";
-import { getLesson } from "@/modules/lessons/lessons.service";
+import {
+  getLesson,
+  listManageableLessons,
+} from "@/modules/lessons/lessons.service";
 import MaterialActions, {
   STATUS_LABELS,
 } from "@/modules/revisions/components/MaterialActions";
@@ -38,13 +42,14 @@ async function ClassDetails({ params }: ClassPageProps) {
   const classId = parsePageId((await params).classId);
   const lesson = await orNotFound(getLesson(user, classId));
   const topic = await orNotFound(getTopic(user, lesson.topicId));
-  const [courseTopics, documents, materials, suggestions, questions] =
+  const [courseTopics, documents, materials, suggestions, questions, classes] =
     await Promise.all([
     listTopics(user, topic.courseId),
     listDocuments(user, classId),
     listRevisionContents(user, classId),
     listPendingSuggestions(user, topic.id),
     listQuestions(user, topic.id),
+    listManageableLessons(user),
   ]);
 
   // Offer the course's other topics that are not linked yet.
@@ -130,9 +135,15 @@ async function ClassDetails({ params }: ClassPageProps) {
             ))}
           </ul>
         )}
-        <Card>
-          <UploadPdfForm lessonId={classId} />
-        </Card>
+        <div className="space-y-4">
+          <Card>
+            <UploadPdfForm lessonId={classId} />
+          </Card>
+          <Card>
+            <h3 className="mb-4 font-semibold">Add from Google</h3>
+            <ImportPdfForm lessonId={classId} classes={classes} />
+          </Card>
+        </div>
       </div>
 
       <h2 className="mt-10 mb-1 text-lg font-semibold">Revise first</h2>

@@ -13,3 +13,9 @@ Files are private. They live in `STORAGE_DIR` and are only served by
 `/api/documents/[id]/file`, which checks access every time. Most hosting
 services delete local files, so `src/server/storage/file-storage.ts` must be
 switched to Cloudflare R2 before going online.
+
+A PDF can also come from a Google link (`google-link.ts`), into up to 20 classes
+at once. The file must be shared with "Anyone with the link". The server takes
+only the file ID from the link and follows redirects only to Google's download
+addresses. Each class gets its own copy; later changes in Google are not
+copied. Drive folders are not supported.

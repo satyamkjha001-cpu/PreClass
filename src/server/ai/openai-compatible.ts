@@ -1,5 +1,6 @@
 import "server-only";
 
+import { setTimeout } from "node:timers/promises";
 import { z } from "zod";
 import { aiErrorForStatus, aiErrors } from "./ai-errors";
 import {
@@ -8,6 +9,9 @@ import {
   type AiRequest,
   type AiResult,
 } from "./ai-types";
+
+// Gemini often answers 503 (overloaded) and works again a moment later.
+const RETRY_WAITS_MS = [2000, 6000];
 
 const responseSchema = z.object({
   model: z.string().optional(),
@@ -26,8 +30,14 @@ const responseSchema = z.object({
  * completions" format with JSON schema answers.
  */
 export async function askOpenAiCompatible<Answer>(
-  { baseUrl, model, apiKey }: AiConfig,
-  { instructions, untrustedData, question, answerSchema }: AiRequest<Answer>,
+  { provider, baseUrl, model, apiKey }: AiConfig,
+  {
+    instructions,
+    untrustedData,
+    question,
+    answerSchema,
+    isUrgent,
+  }: AiRequest<Answer>,
 ): Promise<AiResult<Answer>> {
   if (!apiKey) {
     throw aiErrors.notConnected();
@@ -46,7 +56,8 @@ export async function askOpenAiCompatible<Answer>(
   let text: string;
 
   try {
-    response = await fetch(`${baseUrl?.replace(/\/+$/, "")}/chat/completions`, {
+    const url = `${baseUrl?.replace(/\/+$/, "")}/chat/completions`;
+    const options: RequestInit = {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -54,6 +65,8 @@ export async function askOpenAiCompatible<Answer>(
       },
       body: JSON.stringify({
         model,
+        // Not sent to other services, because some refuse it.
+        ...(isUrgent && provider === "gemini" && { reasoning_effort: "low" }),
         messages: [
           { role: "system", content: instructions },
           // JSON keeps outside text clearly separated from our own words.
@@ -70,7 +83,18 @@ export async function askOpenAiCompatible<Answer>(
       }),
       redirect: "error", // Never send the key to another address.
       signal: AbortSignal.timeout(AI_TIME_LIMIT_MS),
-    });
+    };
+    response = await fetch(url, options);
+
+    for (const wait of RETRY_WAITS_MS) {
+      if (response.status !== 503) {
+        break;
+      }
+
+      await setTimeout(wait);
+      response = await fetch(url, options);
+    }
+
     text = await response.text();
   } catch (error) {
     console.error(

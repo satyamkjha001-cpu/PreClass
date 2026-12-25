@@ -110,6 +110,7 @@ A "classroom" on screen is a `Batch` in the code, and a "class" is a `Lesson`.
 | `/api/lessons/[id]/documents` | GET, POST (form upload) |
 | `/api/documents/[id]` | PATCH, DELETE |
 | `/api/documents/[id]/file` | GET |
+| `/api/documents/import` | POST (from a Google link) |
 | `/api/documents/[id]/suggestions` | POST (AI request) |
 | `/api/suggestions/[id]` | PATCH |
 | `/api/lessons/[id]/questions` | POST (students; AI request for a new question) |

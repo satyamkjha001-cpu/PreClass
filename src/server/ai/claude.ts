@@ -13,7 +13,13 @@ import {
 
 export async function askClaude<Answer>(
   { model, apiKey }: AiConfig,
-  { instructions, untrustedData, question, answerSchema }: AiRequest<Answer>,
+  {
+    instructions,
+    untrustedData,
+    question,
+    answerSchema,
+    isUrgent,
+  }: AiRequest<Answer>,
 ): Promise<AiResult<Answer>> {
   try {
     // Without a key, the SDK looks for a local "ant auth login" sign-in.
@@ -26,7 +32,7 @@ export async function askClaude<Answer>(
         betas: ["server-side-fallback-2026-07-01"],
         fallbacks: "default",
         output_config: {
-          effort: "medium",
+          effort: isUrgent ? "low" : "medium",
           format: betaZodOutputFormat(answerSchema),
         },
         system: instructions,

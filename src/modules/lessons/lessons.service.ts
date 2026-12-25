@@ -27,6 +27,54 @@ export async function assertCanManageLesson(user: AuthUser, lessonId: string) {
   }
 }
 
+/** Throws a 404 error unless the user may manage all of these lessons. */
+export async function assertCanManageLessons(
+  user: AuthUser,
+  lessonIds: string[],
+) {
+  const count = await prisma.lesson.count({
+    where: {
+      id: { in: lessonIds },
+      topic: { course: { batch: manageableBatch(user) } },
+    },
+  });
+
+  if (count !== new Set(lessonIds).size) {
+    throw new NotFoundError("Lesson");
+  }
+}
+
+/** Every class of the teacher, in all classrooms, to choose from. */
+export async function listManageableLessons(user: AuthUser) {
+  const lessons = await prisma.lesson.findMany({
+    where: { topic: { course: { batch: manageableBatch(user) } } },
+    select: {
+      id: true,
+      title: true,
+      topic: {
+        select: {
+          title: true,
+          course: { select: { title: true, batch: { select: { name: true } } } },
+        },
+      },
+    },
+    orderBy: [
+      { topic: { course: { batch: { name: "asc" } } } },
+      { topic: { course: { title: "asc" } } },
+      { topic: { order: "asc" } },
+      { order: "asc" },
+    ],
+  });
+
+  return lessons.map(({ id, title, topic }) => ({
+    id,
+    title,
+    topicTitle: topic.title,
+    courseTitle: topic.course.title,
+    classroomName: topic.course.batch.name,
+  }));
+}
+
 export async function listLessons(user: Viewer, topicId: string) {
   await getTopic(user, topicId); // 404 when the topic is not visible
 

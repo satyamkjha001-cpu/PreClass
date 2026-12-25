@@ -45,11 +45,13 @@
 - [x] First database migration.
 - [x] Private PDF upload with text stored page by page.
 - [x] AI prerequisite suggestions with teacher review with Gemini, Claude or
-      another service (tested with a stand-in; not yet tried with a real AI).
-- [x] AI-written revision notes as drafts for teacher review (tested with a
-      stand-in; not yet tried with a real AI).
+      another service (tried with real Gemini on a small sample).
+- [x] AI-written revision notes as drafts for teacher review (tried with
+      real Gemini on a small sample).
 - [x] Question bank: the AI answers new student questions and saves them for
-      the topic (tested with a stand-in; not yet tried with a real AI).
+      the topic (tried with real Gemini on a small sample).
+- [x] Add a shared Google Doc or Drive PDF by link, to classes in several
+      classrooms at once.
 - [x] Unit tests, and an integration test of the teacher-to-student journey.
 
 ### Pending

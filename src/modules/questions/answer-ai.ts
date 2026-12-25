@@ -65,6 +65,7 @@ export async function askForAnswer(input: QuestionInput) {
       topic: input.topicTitle,
     })}`,
     answerSchema: aiAnswerSchema,
+    isUrgent: true, // A student is waiting.
   });
 
   return { model, ...answer };

@@ -17,6 +17,8 @@ export type AiRequest<Answer> = {
   question: string;
   /** The exact shape of the answer. */
   answerSchema: z.ZodType<Answer>;
+  /** Think less, because someone is waiting for the answer. */
+  isUrgent?: boolean;
 };
 
 export type AiResult<Answer> = { model: string; answer: Answer };
