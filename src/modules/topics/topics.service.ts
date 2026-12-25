@@ -5,7 +5,7 @@ import {
   getCourse,
 } from "@/modules/courses/courses.service";
 import { deleteWithFiles } from "@/modules/documents/document-files";
-import { prisma } from "@/server/db/prisma";
+import { prisma, type TransactionClient } from "@/server/db/prisma";
 import { ConflictError, NotFoundError } from "@/server/errors/app-error";
 import type { AuthUser } from "@/server/middleware/authentication";
 import {
@@ -13,7 +13,7 @@ import {
   viewableCourse,
   type Viewer,
 } from "@/server/middleware/authorization";
-import { wouldCreateCycle } from "./prerequisite-graph";
+import { wouldCreateCycle, type PrerequisiteLink } from "./prerequisite-graph";
 import type {
   CreateTopicInput,
   SetPrerequisiteInput,
@@ -95,6 +95,34 @@ export async function deleteTopic(user: AuthUser, id: string) {
   );
 }
 
+/**
+ * Saves the link unless it would create a loop. Both topics must belong to
+ * the course. Call it inside a Serializable transaction: two simultaneous
+ * requests must not each pass the check and together create a loop. The
+ * database makes one of them fail instead.
+ */
+export async function linkPrerequisite(
+  tx: TransactionClient,
+  courseId: string,
+  key: PrerequisiteLink,
+  input: SetPrerequisiteInput,
+) {
+  const links = await tx.topicPrerequisite.findMany({
+    where: { topic: { courseId } },
+    select: { topicId: true, prerequisiteTopicId: true },
+  });
+
+  if (wouldCreateCycle(links, key)) {
+    throw new ConflictError("This would make the topics depend on each other");
+  }
+
+  return tx.topicPrerequisite.upsert({
+    where: { topicId_prerequisiteTopicId: key },
+    create: { ...key, ...input },
+    update: input,
+  });
+}
+
 /** Links a prerequisite to a topic, or updates the existing link. */
 export async function setPrerequisite(
   user: AuthUser,
@@ -109,27 +137,14 @@ export async function setPrerequisite(
     throw new ConflictError("Both topics must belong to the same course");
   }
 
-  const key = { topicId, prerequisiteTopicId };
-
-  // Serializable: two simultaneous requests must not each pass the check and
-  // together create a cycle. The database makes one of them fail instead.
   return prisma.$transaction(
-    async (tx) => {
-      const links = await tx.topicPrerequisite.findMany({
-        where: { topic: { courseId: topic.courseId } },
-        select: { topicId: true, prerequisiteTopicId: true },
-      });
-
-      if (wouldCreateCycle(links, key)) {
-        throw new ConflictError("This would make the topics depend on each other");
-      }
-
-      return tx.topicPrerequisite.upsert({
-        where: { topicId_prerequisiteTopicId: key },
-        create: { ...key, ...input },
-        update: input,
-      });
-    },
+    (tx) =>
+      linkPrerequisite(
+        tx,
+        topic.courseId,
+        { topicId, prerequisiteTopicId },
+        input,
+      ),
     { isolationLevel: "Serializable" },
   );
 }

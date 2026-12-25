@@ -30,6 +30,7 @@ const publicDocumentSelect = {
   status: true,
   failureReason: true,
   isPublished: true,
+  suggestionsRequestedAt: true,
   createdAt: true,
 } as const;
 

@@ -10,6 +10,8 @@ type ActionButtonProps = {
   body?: unknown;
   /** Asks this question first. Use it for actions that take access away. */
   confirmMessage?: string;
+  /** Shown instead of the label while a slow call is running. */
+  pendingText?: string;
   children: string;
 };
 
@@ -19,6 +21,7 @@ export default function ActionButton({
   method,
   body,
   confirmMessage,
+  pendingText,
   children,
 }: ActionButtonProps) {
   const router = useRouter();
@@ -49,7 +52,7 @@ export default function ActionButton({
         disabled={isPending}
         className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
       >
-        {children}
+        {isPending && pendingText ? pendingText : children}
       </button>
       {error && (
         <p role="alert" className="mt-1 text-sm text-red-600">

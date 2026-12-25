@@ -16,7 +16,11 @@ import MaterialActions, {
   STATUS_LABELS,
 } from "@/modules/revisions/components/MaterialActions";
 import MaterialForm from "@/modules/revisions/components/MaterialForm";
+import QuestionCard from "@/modules/questions/components/QuestionCard";
+import { listQuestions } from "@/modules/questions/questions.service";
 import { listRevisionContents } from "@/modules/revisions/revisions.service";
+import SuggestionCard from "@/modules/suggestions/components/SuggestionCard";
+import { listPendingSuggestions } from "@/modules/suggestions/suggestions.service";
 import AddPrerequisiteForm from "@/modules/topics/components/AddPrerequisiteForm";
 import { getTopic, listTopics } from "@/modules/topics/topics.service";
 import {
@@ -34,10 +38,13 @@ async function ClassDetails({ params }: ClassPageProps) {
   const classId = parsePageId((await params).classId);
   const lesson = await orNotFound(getLesson(user, classId));
   const topic = await orNotFound(getTopic(user, lesson.topicId));
-  const [courseTopics, documents, materials] = await Promise.all([
+  const [courseTopics, documents, materials, suggestions, questions] =
+    await Promise.all([
     listTopics(user, topic.courseId),
     listDocuments(user, classId),
     listRevisionContents(user, classId),
+    listPendingSuggestions(user, topic.id),
+    listQuestions(user, topic.id),
   ]);
 
   // Offer the course's other topics that are not linked yet.
@@ -85,7 +92,22 @@ async function ClassDetails({ params }: ClassPageProps) {
                       {document.failureReason}
                     </p>
                   )}
-                  <div className="mt-3 flex gap-2">
+                  {document.suggestionsRequestedAt && (
+                    <p className="mt-1 text-sm text-slate-500">
+                      Checked by AI. New suggestions appear under “Revise
+                      first”.
+                    </p>
+                  )}
+                  <div className="mt-3 flex flex-wrap gap-2 *:text-left">
+                    {document.status === "PROCESSED" && (
+                      <ActionButton
+                        path={`/api/documents/${document.id}/suggestions`}
+                        method="POST"
+                        pendingText="Reading the PDF… this can take a minute"
+                      >
+                        Suggest prerequisites
+                      </ActionButton>
+                    )}
                     <ActionButton
                       path={`/api/documents/${document.id}`}
                       method="PATCH"
@@ -118,6 +140,22 @@ async function ClassDetails({ params }: ClassPageProps) {
         Prerequisites belong to the topic, so every class in {topic.title}{" "}
         shows them.
       </p>
+      {suggestions.length > 0 && (
+        <section className="mb-8">
+          <h3 className="mb-1 font-semibold">AI suggestions to review</h3>
+          <p className="mb-3 text-sm text-slate-500">
+            Students cannot see these. Decide on all of them before publishing
+            revision material.
+          </p>
+          <ul className="space-y-3">
+            {suggestions.map((suggestion) => (
+              <li key={suggestion.id}>
+                <SuggestionCard suggestion={suggestion} options={options} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <div className="grid items-start gap-8 lg:grid-cols-[1fr_20rem]">
         {topic.prerequisites.length === 0 ? (
           <EmptyState>No prerequisites yet.</EmptyState>
@@ -167,6 +205,10 @@ async function ClassDetails({ params }: ClassPageProps) {
             <h3 className="font-semibold">{material.title}</h3>
             <p className="mt-1 text-sm text-slate-500">
               {STATUS_LABELS[material.status]}
+              {material.aiModel && " · Written by AI"}
+              {material.aiModel &&
+                ["DRAFT", "IN_REVIEW"].includes(material.status) &&
+                ". Check the facts before approving"}
             </p>
             <p className="my-4 text-sm leading-6 whitespace-pre-wrap text-slate-700">
               {material.content}
@@ -194,10 +236,45 @@ async function ClassDetails({ params }: ClassPageProps) {
           </Card>
         ))}
         <Card>
-          <h3 className="mb-4 font-semibold">Add material</h3>
+          <h3 className="font-semibold">Write notes with AI</h3>
+          <p className="mt-1 mb-4 text-sm text-slate-500">
+            The AI drafts notes about the topics under “Revise first”, using
+            this class&apos;s PDFs. Students see them only after you approve and
+            publish.
+          </p>
+          <div className="flex *:text-left">
+            <ActionButton
+              path={`/api/lessons/${classId}/revisions/ai`}
+              method="POST"
+              pendingText="Writing notes… this can take a minute"
+            >
+              Write a draft
+            </ActionButton>
+          </div>
+        </Card>
+        <Card>
+          <h3 className="mb-4 font-semibold">Add your own material</h3>
           <MaterialForm lessonId={classId} />
         </Card>
       </div>
+
+      <h2 className="mt-10 text-lg font-semibold">Student questions</h2>
+      <p className="mt-1 mb-4 text-sm text-slate-500">
+        The AI answers new questions right away, and every class in {topic.title}{" "}
+        shares the answers. Students see “Not checked yet” until you approve.
+      </p>
+      {questions.length === 0 ? (
+        <EmptyState>No questions yet.</EmptyState>
+      ) : (
+        <ul className="space-y-3">
+          {questions.map(({ updatedAt, ...question }) => (
+            <li key={question.id}>
+              {/* A new key loads the saved text into the form again. */}
+              <QuestionCard key={updatedAt.toISOString()} question={question} />
+            </li>
+          ))}
+        </ul>
+      )}
     </>
   );
 }

@@ -29,3 +29,9 @@ export function getPrismaClient(): ExtendedPrismaClient {
 }
 
 export const prisma = getPrismaClient();
+
+/** The client that prisma.$transaction() passes to its callback. */
+export type TransactionClient = Omit<
+  typeof prisma,
+  "$connect" | "$disconnect" | "$on" | "$transaction" | "$extends"
+>;

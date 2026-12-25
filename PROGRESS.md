@@ -44,6 +44,12 @@
 - [x] Revision review, approval and publication workflow.
 - [x] First database migration.
 - [x] Private PDF upload with text stored page by page.
+- [x] AI prerequisite suggestions with teacher review with Gemini, Claude or
+      another service (tested with a stand-in; not yet tried with a real AI).
+- [x] AI-written revision notes as drafts for teacher review (tested with a
+      stand-in; not yet tried with a real AI).
+- [x] Question bank: the AI answers new student questions and saves them for
+      the topic (tested with a stand-in; not yet tried with a real AI).
 - [x] Unit tests, and an integration test of the teacher-to-student journey.
 
 ### Pending
@@ -60,8 +66,6 @@
 ## Later phases
 
 - Topic and prerequisite catalog.
-- AI-assisted prerequisite matching.
-- AI revision generation.
 - Student revision experience.
 - Background processing.
 - Testing and deployment.

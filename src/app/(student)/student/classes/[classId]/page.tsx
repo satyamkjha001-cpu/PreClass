@@ -10,6 +10,8 @@ import {
 } from "@/components/shared/ui";
 import { listDocuments } from "@/modules/documents/documents.service";
 import { getLesson } from "@/modules/lessons/lessons.service";
+import QuestionBank from "@/modules/questions/components/QuestionBank";
+import { listAnswers } from "@/modules/questions/questions.service";
 import { listRevisionContents } from "@/modules/revisions/revisions.service";
 import { getTopic } from "@/modules/topics/topics.service";
 import {
@@ -26,10 +28,11 @@ async function ClassDetails({ params }: ClassPageProps) {
   const viewer = await getStudentViewer();
   const classId = parsePageId((await params).classId);
   const lesson = await orNotFound(getLesson(viewer, classId));
-  const [topic, documents, revisions] = await Promise.all([
+  const [topic, documents, revisions, answers] = await Promise.all([
     orNotFound(getTopic(viewer, lesson.topicId)),
     orNotFound(listDocuments(viewer, classId)),
     listRevisionContents(viewer, classId),
+    orNotFound(listAnswers(viewer, classId)),
   ]);
 
   return (
@@ -108,6 +111,11 @@ async function ClassDetails({ params }: ClassPageProps) {
             ))}
           </div>
         )}
+      </section>
+
+      <section className="mt-10">
+        <h2 className="mb-4 text-lg font-semibold">Questions and answers</h2>
+        <QuestionBank lessonId={classId} answers={answers} />
       </section>
     </>
   );

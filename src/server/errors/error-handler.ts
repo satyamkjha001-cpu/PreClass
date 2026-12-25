@@ -41,7 +41,8 @@ export function handleApiError(error: unknown) {
       return errorResponse("Resource not found", null, HTTP_STATUS.NOT_FOUND);
     }
 
-    if (error.code === "P2034") {
+    // P2003: it refers to something that was deleted in the meantime.
+    if (error.code === "P2034" || error.code === "P2003") {
       return errorResponse(
         "The data was changed by another request. Please try again",
         null,

@@ -1,0 +1,39 @@
+// A question and its answer, shared by everyone who studies the topic. A
+// saved answer is reused, so the same question is not sent to the AI again.
+// Nothing here says which student asked.
+model Question {
+  id String @id @default(uuid()) @db.Uuid
+
+  question    String
+  // The asked words in one standard form, to recognise a repeated question.
+  questionKey String
+
+  // The answer always has the same parts.
+  shortAnswer String   @default("") @db.Text
+  steps       String[]
+  example     String?  @db.Text
+  complexity  String?
+
+  status     QuestionStatus @default(ANSWERING)
+  // 0 for related questions that the AI added by itself.
+  askedCount Int            @default(0)
+  aiModel    String?
+  // Set when a student's question was sent to the AI. Limits the requests.
+  sentToAiAt DateTime?      @db.Timestamptz(3)
+
+  topicId String @db.Uuid
+  topic   Topic  @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  // The PDF pages the answer is based on.
+  documentId  String?   @db.Uuid
+  document    Document? @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  pageNumbers Int[]
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@unique([topicId, questionKey])
+  @@index([topicId, status])
+  @@index([documentId])
+  @@map("questions")
+}

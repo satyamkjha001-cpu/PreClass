@@ -147,6 +147,17 @@ export async function changeRevisionStatus(
         "Resolve every weak or missing prerequisite before publishing",
       );
     }
+
+    const hasSuggestions = await prisma.prerequisiteSuggestion.exists({
+      topicId: revision.lesson.topicId,
+      status: "PENDING",
+    });
+
+    if (hasSuggestions) {
+      throw new ConflictError(
+        "Accept or reject every AI suggestion before publishing",
+      );
+    }
   }
 
   const now = new Date();

@@ -54,6 +54,19 @@ After changing a model in `prisma/models`, create a migration with
 
 Open http://localhost:3000.
 
+AI suggestions, notes and answers are optional; everything else works without them. Choose the AI
+in `.env`, then restart the server:
+
+| `AI_PROVIDER` | Also set |
+| --- | --- |
+| `gemini` (default) | `AI_API_KEY` from https://aistudio.google.com/apikey |
+| `claude` | `AI_API_KEY`, or leave it empty and run `ant auth login` ([ant CLI](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart)) |
+| `other` | `AI_API_KEY`, `AI_MODEL` and `AI_BASE_URL` of a service with an OpenAI-compatible API that supports JSON schema answers |
+
+Google may use what is sent on Gemini's free tier to improve its products, and
+its terms do not allow apps likely to be used by people under 18. Read the
+[Gemini API terms](https://ai.google.dev/gemini-api/terms) before real use.
+
 ## Current routes
 
 - `/` — Application landing page
@@ -93,9 +106,14 @@ A "classroom" on screen is a `Batch` in the code, and a "class" is a `Lesson`.
 | `/api/topics/[id]/lessons` | GET, POST |
 | `/api/lessons/[id]` | GET, PATCH, DELETE |
 | `/api/lessons/[id]/revisions` | GET, POST |
+| `/api/lessons/[id]/revisions/ai` | POST (AI request) |
 | `/api/lessons/[id]/documents` | GET, POST (form upload) |
 | `/api/documents/[id]` | PATCH, DELETE |
 | `/api/documents/[id]/file` | GET |
+| `/api/documents/[id]/suggestions` | POST (AI request) |
+| `/api/suggestions/[id]` | PATCH |
+| `/api/lessons/[id]/questions` | POST (students; AI request for a new question) |
+| `/api/questions/[id]` | PATCH, DELETE |
 | `/api/revisions/[id]` | GET, PATCH, DELETE |
 | `/api/revisions/[id]/status` | POST |
 
@@ -103,6 +121,7 @@ A "classroom" on screen is a `Batch` in the code, and a "class" is a `Lesson`.
 
 Each folder in `src/modules` has `schemas/` (Zod validation) and a service
 (business logic and access checks). Files in `src/app/api` only handle HTTP.
+The AI services are in `src/server/ai`.
 
 ## Tests
 
@@ -111,7 +130,8 @@ npm test
 ```
 
 The integration tests are skipped unless `TEST_DATABASE_URL` points to a separate
-PostgreSQL database that already has the schema.
+PostgreSQL database that already has the schema. The AI is replaced by a local
+stand-in, so tests never make a paid request.
 
 ## Project status
 

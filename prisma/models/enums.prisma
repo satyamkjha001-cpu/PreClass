@@ -37,6 +37,20 @@ enum PrerequisiteStatus {
   MISSING
 }
 
+enum SuggestionStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+enum QuestionStatus {
+  ANSWERING
+  UNCHECKED
+  APPROVED
+  HIDDEN
+  OFF_TOPIC
+}
+
 enum ChatMessageRole {
   STUDENT
   ASSISTANT

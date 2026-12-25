@@ -17,6 +17,12 @@ model Topic {
   // Topics that require this topic
   requiredBy TopicPrerequisite[] @relation("PrerequisiteOf")
 
+  // AI suggestions for this topic, and those that point to it
+  suggestions        PrerequisiteSuggestion[] @relation("TopicSuggestions")
+  matchedSuggestions PrerequisiteSuggestion[] @relation("SuggestionMatch")
+
+  questions Question[]
+
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
 

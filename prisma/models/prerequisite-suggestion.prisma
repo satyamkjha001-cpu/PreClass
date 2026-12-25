@@ -1,0 +1,32 @@
+// A prerequisite proposed by the AI. It only becomes a TopicPrerequisite when
+// the teacher accepts it. Students never see suggestions.
+model PrerequisiteSuggestion {
+  id String @id @default(uuid()) @db.Uuid
+
+  title       String
+  explanation String @db.Text
+  // Pages of the PDF where the prerequisite is used.
+  pageNumbers Int[]
+
+  match   PrerequisiteStatus
+  status  SuggestionStatus   @default(PENDING)
+  aiModel String
+
+  topicId String @db.Uuid
+  topic   Topic  @relation("TopicSuggestions", fields: [topicId], references: [id], onDelete: Cascade)
+
+  documentId String   @db.Uuid
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  // The course topic that fits. Empty when the topic is missing.
+  matchedTopicId String? @db.Uuid
+  matchedTopic   Topic?  @relation("SuggestionMatch", fields: [matchedTopicId], references: [id], onDelete: SetNull)
+
+  decidedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([topicId, status])
+  @@index([documentId])
+  @@index([matchedTopicId])
+  @@map("prerequisite_suggestions")
+}

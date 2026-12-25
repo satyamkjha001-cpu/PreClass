@@ -53,7 +53,43 @@ const envSchema = z
       .string()
       .min(1)
       .default("storage"),
+
+    // AI service for suggestions. The app also runs without a key.
+    AI_PROVIDER: z
+      .enum(["gemini", "claude", "other"])
+      .default("gemini"),
+
+    AI_API_KEY: z
+      .string()
+      .trim()
+      .refine(
+        (value) => !value.startsWith("replace_with"),
+        "AI_API_KEY still has its placeholder value",
+      )
+      .optional(),
+
+    // Optional for gemini and claude, which have a default model.
+    AI_MODEL: z
+      .string()
+      .trim()
+      .min(1)
+      .optional(),
+
+    // The key is sent to this address, so it must be encrypted (https),
+    // except for an AI that runs on this computer.
+    AI_BASE_URL: z
+      .url()
+      .regex(
+        /^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1)[:/])/,
+        "AI_BASE_URL must start with https://",
+      )
+      .optional(),
   })
+  .refine(
+    (env) =>
+      env.AI_PROVIDER !== "other" || (env.AI_BASE_URL && env.AI_MODEL),
+    "AI_PROVIDER=other also needs AI_BASE_URL and AI_MODEL",
+  )
   .transform((env) => ({
     ...env,
 

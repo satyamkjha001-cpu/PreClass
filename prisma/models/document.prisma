@@ -20,6 +20,9 @@ model Document {
 
   processedAt DateTime? @db.Timestamptz(3)
 
+  // When the AI was last asked about this PDF. Prevents paying twice.
+  suggestionsRequestedAt DateTime? @db.Timestamptz(3)
+
   lessonId String @db.Uuid
   lesson   Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
 
@@ -28,6 +31,8 @@ model Document {
 
   pages          DocumentPage[]
   messageSources MessageSource[]
+  suggestions    PrerequisiteSuggestion[]
+  questions      Question[]
 
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
