@@ -11,6 +11,7 @@ import type { AuthUser } from "@/server/middleware/authentication";
 import {
   manageableBatch,
   viewableRevision,
+  type Viewer,
 } from "@/server/middleware/authorization";
 import { canMoveRevision } from "./revisions.workflow";
 import type {
@@ -35,7 +36,7 @@ async function getManageableRevision(user: AuthUser, id: string) {
   return revision;
 }
 
-export async function listRevisions(user: AuthUser, lessonId: string) {
+export async function listRevisions(user: Viewer, lessonId: string) {
   await getLesson(user, lessonId); // 404 when the lesson is not visible
 
   return prisma.revisionMaterial.findMany({
@@ -45,7 +46,15 @@ export async function listRevisions(user: AuthUser, lessonId: string) {
   });
 }
 
-export async function getRevision(user: AuthUser, id: string) {
+/** Material with its full text. Students only get what is published. */
+export function listRevisionContents(viewer: Viewer, lessonId: string) {
+  return prisma.revisionMaterial.findMany({
+    where: { AND: [{ lessonId }, viewableRevision(viewer)] },
+    orderBy: { createdAt: "asc" },
+  });
+}
+
+export async function getRevision(user: Viewer, id: string) {
   const revision = await prisma.revisionMaterial.findFirst({
     where: { AND: [{ id }, viewableRevision(user)] },
   });

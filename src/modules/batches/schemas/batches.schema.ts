@@ -8,6 +8,20 @@ import {
 } from "@/lib/validations/common.schema";
 import { BatchStatus } from "@/generated/prisma/enums";
 
+// Ignores case, spaces and hyphens, so "k7m2-pq9x" works too. The alphabet
+// has no 0, 1, I, L, O or U, which are easily misread.
+export const joinCodeSchema = z
+  .string()
+  .transform((value) => value.replace(/[\s-]/g, "").toUpperCase())
+  .pipe(
+    z.string().regex(
+      /^[2-9A-HJKMNP-TV-Z]{8}$/,
+      "Enter the 8-character classroom code",
+    ),
+  );
+
+export const joinClassroomSchema = z.strictObject({ code: joinCodeSchema });
+
 const batchFields = z.strictObject({
   // Examples: 2026B1, 2027B3
   name: z.string().trim().min(2).max(50),

@@ -13,7 +13,7 @@ export const publicUserSelect = {
   createdAt: true,
 } as const;
 
-export function getProfile(user: AuthUser) {
+export function getProfile(user: { id: string }) {
   return prisma.user.findUniqueOrThrow({
     where: { id: user.id },
     select: publicUserSelect,

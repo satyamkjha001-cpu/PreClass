@@ -27,14 +27,13 @@ function isTeacherInviteCode(code: string): boolean {
 }
 
 /**
- * Creates an account and signs the user in. Everyone becomes a student unless
- * they supply the teacher invite code. Admins cannot be created here.
+ * Creates a teacher account and signs the teacher in. Students have no
+ * accounts: they enter a classroom with its code.
  */
 export async function register(input: RegisterInput) {
   const { teacherInviteCode, password, name, email } = input;
 
-  // Fail loudly instead of silently creating a student account.
-  if (teacherInviteCode && !isTeacherInviteCode(teacherInviteCode)) {
+  if (!isTeacherInviteCode(teacherInviteCode)) {
     throw new ForbiddenError("The teacher invite code is not valid");
   }
 
@@ -47,7 +46,7 @@ export async function register(input: RegisterInput) {
       name,
       email,
       passwordHash: await hashPassword(password),
-      role: teacherInviteCode ? "TEACHER" : "STUDENT",
+      role: "TEACHER",
     },
     select: publicUserSelect,
   });
@@ -63,8 +62,8 @@ export async function login({ email, password }: LoginInput) {
 
   const isValid = await verifyPassword(account?.passwordHash ?? null, password);
 
-  // One message for both cases, so it does not reveal which emails exist.
-  if (!account || !isValid) {
+  // One message for every case, so it does not reveal which emails exist.
+  if (!account || !isValid || account.role === "STUDENT") {
     throw new UnauthorizedError("Incorrect email or password");
   }
 

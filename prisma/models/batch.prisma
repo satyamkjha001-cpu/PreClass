@@ -4,6 +4,10 @@ model Batch {
   description String?     @db.Text
   status      BatchStatus @default(ACTIVE)
 
+  // Students enter the classroom with this code. Replacing it locks out
+  // everyone who used the old one.
+  joinCode String @unique
+
   startDate DateTime? @db.Timestamptz(3)
   endDate   DateTime? @db.Timestamptz(3)
 

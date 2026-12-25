@@ -60,10 +60,10 @@ export default function HomePage() {
 
             <div className="mt-10 flex flex-wrap justify-center gap-4">
               <Link
-                href="/register"
+                href="/student"
                 className="rounded-xl bg-indigo-600 px-7 py-4 font-semibold text-white shadow-lg shadow-indigo-200 transition hover:bg-indigo-700"
               >
-                Start Learning
+                Enter your classroom
               </Link>
 
               <Link

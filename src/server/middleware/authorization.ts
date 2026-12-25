@@ -1,65 +1,62 @@
 import "server-only";
 
 import type { Prisma } from "@/generated/prisma/client";
-import { ForbiddenError } from "@/server/errors/app-error";
 import type { AuthUser } from "./authentication";
 
 /**
  * Access rules for the whole application.
  *
- * Every course, topic, lesson and revision belongs to exactly one batch, so
- * access is always decided by the batch. Services add these filters to their
- * database queries, which means unauthorized rows are never loaded.
+ * Every course, topic, lesson and revision belongs to exactly one batch
+ * (shown as "classroom" on screen), so access is always decided by the batch.
+ * Services add these filters to their database queries, which means
+ * unauthorized rows are never loaded.
  */
 
-/** Throws a 403 error unless the user is a teacher or an admin. */
-export function requireStaff(user: AuthUser): void {
-  if (user.role !== "TEACHER" && user.role !== "ADMIN") {
-    throw new ForbiddenError();
-  }
-}
+/** A student has no account, only the classroom codes they entered. */
+export type StudentViewer = { role: "STUDENT"; joinCodes: string[] };
+
+/** Anyone who can read content. Changing content requires an AuthUser. */
+export type Viewer = AuthUser | StudentViewer;
 
 /** Batches the user may change: their own, or every batch for an admin. */
 export function manageableBatch(user: AuthUser): Prisma.BatchWhereInput {
-  requireStaff(user);
-
   return user.role === "ADMIN" ? {} : { teacherId: user.id };
 }
 
-/** Batches the user may read. Students need an active enrollment. */
-export function viewableBatch(user: AuthUser): Prisma.BatchWhereInput {
-  if (user.role === "STUDENT") {
+/** Batches the viewer may read. Students need the current code. */
+export function viewableBatch(viewer: Viewer): Prisma.BatchWhereInput {
+  if (viewer.role === "STUDENT") {
     return {
       status: { not: "ARCHIVED" },
-      enrollments: { some: { studentId: user.id, status: "ACTIVE" } },
+      joinCode: { in: viewer.joinCodes },
     };
   }
 
-  return manageableBatch(user);
+  return manageableBatch(viewer);
 }
 
 /** Students only see published courses. */
-export function viewableCourse(user: AuthUser): Prisma.CourseWhereInput {
+export function viewableCourse(viewer: Viewer): Prisma.CourseWhereInput {
   return {
-    batch: viewableBatch(user),
-    ...(user.role === "STUDENT" && { isPublished: true }),
+    batch: viewableBatch(viewer),
+    ...(viewer.role === "STUDENT" && { isPublished: true }),
   };
 }
 
 /** Students only see published lessons inside published courses. */
-export function viewableLesson(user: AuthUser): Prisma.LessonWhereInput {
+export function viewableLesson(viewer: Viewer): Prisma.LessonWhereInput {
   return {
-    topic: { course: viewableCourse(user) },
-    ...(user.role === "STUDENT" && { isPublished: true }),
+    topic: { course: viewableCourse(viewer) },
+    ...(viewer.role === "STUDENT" && { isPublished: true }),
   };
 }
 
 /** Students only see revision material a teacher has published. */
 export function viewableRevision(
-  user: AuthUser,
+  viewer: Viewer,
 ): Prisma.RevisionMaterialWhereInput {
   return {
-    lesson: viewableLesson(user),
-    ...(user.role === "STUDENT" && { status: "PUBLISHED" }),
+    lesson: viewableLesson(viewer),
+    ...(viewer.role === "STUDENT" && { status: "PUBLISHED" }),
   };
 }

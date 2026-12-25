@@ -2,12 +2,13 @@ import "server-only";
 
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/server/db/prisma";
+import { generateJoinCode } from "@/server/security/join-code";
 import { AppError, NotFoundError } from "@/server/errors/app-error";
 import type { AuthUser } from "@/server/middleware/authentication";
 import {
   manageableBatch,
-  requireStaff,
   viewableBatch,
+  type Viewer,
 } from "@/server/middleware/authorization";
 import type {
   CreateBatchInput,
@@ -36,7 +37,7 @@ function assertDateOrder(start?: Date | null, end?: Date | null) {
   }
 }
 
-export async function listBatches(user: AuthUser, query: ListBatchesInput) {
+export async function listBatches(user: Viewer, query: ListBatchesInput) {
   const { page, limit, search, status } = query;
 
   // AND keeps the access rule separate, so a filter can never replace it.
@@ -60,7 +61,7 @@ export async function listBatches(user: AuthUser, query: ListBatchesInput) {
   return { items, page, limit, total };
 }
 
-export async function getBatch(user: AuthUser, id: string) {
+export async function getBatch(user: Viewer, id: string) {
   const batch = await prisma.batch.findFirst({
     where: { AND: [{ id }, viewableBatch(user)] },
     include: { teacher: { select: { id: true, name: true } } },
@@ -74,10 +75,39 @@ export async function getBatch(user: AuthUser, id: string) {
 }
 
 export async function createBatch(user: AuthUser, input: CreateBatchInput) {
-  requireStaff(user);
   assertDateOrder(input.startDate, input.endDate);
 
-  return prisma.batch.create({ data: { ...input, teacherId: user.id } });
+  return prisma.batch.create({
+    data: { ...input, teacherId: user.id, joinCode: generateJoinCode() },
+  });
+}
+
+/** Replaces the code. Students who entered with the old one lose access. */
+export async function regenerateJoinCode(user: AuthUser, id: string) {
+  await assertCanManageBatch(user, id);
+
+  return prisma.batch.update({
+    where: { id },
+    data: { joinCode: generateJoinCode() },
+  });
+}
+
+/** Checks that a code opens a classroom, and returns that classroom. */
+export async function findBatchByJoinCode(joinCode: string) {
+  const batch = await prisma.batch.findFirst({
+    where: viewableBatch({ role: "STUDENT", joinCodes: [joinCode] }),
+    select: { id: true, name: true },
+  });
+
+  if (!batch) {
+    throw new AppError(
+      "No classroom has this code. Check it with your teacher",
+      404,
+      "INVALID_JOIN_CODE",
+    );
+  }
+
+  return batch;
 }
 
 /** Batches are archived through their status; they are never deleted. */

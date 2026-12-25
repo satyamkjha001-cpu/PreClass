@@ -28,9 +28,12 @@ export const registerSchema = z.strictObject({
 
   password: passwordSchema,
 
-  // Must match TEACHER_INVITE_CODE to create a teacher account.
-  // Without it, a student account is created.
-  teacherInviteCode: z.string().trim().min(1).max(200).optional(),
+  // Must match TEACHER_INVITE_CODE. Only teachers have accounts.
+  teacherInviteCode: z
+    .string()
+    .trim()
+    .min(1, "Enter the teacher invite code")
+    .max(200),
 });
 
 // -----------------------------------------

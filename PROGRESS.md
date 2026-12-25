@@ -34,11 +34,12 @@
 
 ## Phase 2 — Backend modules
 
-### Completed (API only, no user interface yet)
+### Completed
 
 - [x] Registration, login, logout and session cookie.
 - [x] Role and batch-level authorization.
-- [x] Profile, batches, enrollments, courses, topics and lessons.
+- [x] Profile, batches, courses, topics and lessons.
+- [x] Student access by classroom code, without student accounts.
 - [x] Topic prerequisites with cycle detection.
 - [x] Revision review, approval and publication workflow.
 - [x] First database migration.
@@ -46,11 +47,13 @@
 
 ### Pending
 
-- [ ] Connect the login, teacher and student pages to the API.
+- [x] Teacher pages: classrooms, courses, topics, classes, material review.
+- [x] Student pages: enter by code, browse by topic and class, revise.
 - [ ] Login rate limiting.
 - [ ] Email verification.
 - [ ] Document upload and storage (validation schema only so far).
-- [ ] AI chat (validation schemas only so far).
+- [ ] AI chat (validation schemas only so far; `Conversation` still requires a
+      student account, so it needs a schema change).
 
 ## Later phases
 

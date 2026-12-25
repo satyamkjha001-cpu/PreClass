@@ -54,6 +54,12 @@ test("teacher to student journey", { skip: !databaseUrl }, async (t) => {
 
   // Imported here because these modules read the environment when loaded.
   const { prisma } = await import("@/server/db/prisma");
+  const { getRevision } = await import(
+    "@/modules/revisions/revisions.service"
+  );
+  const { listCourseOutlines } = await import(
+    "@/modules/courses/courses.service"
+  );
   after(() => prisma.$disconnect());
 
   const registerRoute = await import("@/app/api/auth/register/route");
@@ -61,10 +67,8 @@ test("teacher to student journey", { skip: !databaseUrl }, async (t) => {
   const meRoute = await import("@/app/api/users/me/route");
   const batchesRoute = await import("@/app/api/batches/route");
   const batchRoute = await import("@/app/api/batches/[id]/route");
-  const enrollmentsRoute = await import(
-    "@/app/api/batches/[id]/enrollments/route"
-  );
-  const enrollmentRoute = await import("@/app/api/enrollments/[id]/route");
+  const joinCodeRoute = await import("@/app/api/batches/[id]/join-code/route");
+  const studentRoute = await import("@/app/api/student/classrooms/route");
   const coursesRoute = await import("@/app/api/batches/[id]/courses/route");
   const topicsRoute = await import("@/app/api/courses/[id]/topics/route");
   const prerequisiteRoute = await import(
@@ -77,7 +81,7 @@ test("teacher to student journey", { skip: !databaseUrl }, async (t) => {
   const revisionRoute = await import("@/app/api/revisions/[id]/route");
   const statusRoute = await import("@/app/api/revisions/[id]/status/route");
 
-  const signUp = (label: string, teacherInviteCode?: string) => {
+  const signUp = (label: string, teacherInviteCode = TEACHER_CODE) => {
     const email = `${label}-${randomUUID()}@example.com`;
     const body = { name: label, email, password: "password-123" };
 
@@ -87,27 +91,24 @@ test("teacher to student journey", { skip: !databaseUrl }, async (t) => {
     }).then((result) => ({ ...result, email }));
   };
 
-  const teacher = await signUp("teacher", TEACHER_CODE);
-  const otherTeacher = await signUp("other-teacher", TEACHER_CODE);
-  const student = await signUp("student");
-  const outsider = await signUp("outsider");
+  const teacher = await signUp("teacher");
+  const otherTeacher = await signUp("other-teacher");
 
   await t.test("accounts and sessions", async () => {
     assert.equal(teacher.data.role, "TEACHER");
-    assert.equal(student.data.role, "STUDENT");
-    assert.equal("passwordHash" in student.data, false);
-    assert.match(student.setCookie, /HttpOnly/i);
+    assert.equal("passwordHash" in teacher.data, false);
+    assert.match(teacher.setCookie, /HttpOnly/i);
     assert.equal((await signUp("faker", "wrong-code")).status, 403);
     assert.equal((await call(meRoute.GET)).status, 401);
     assert.equal(
-      (await call(meRoute.GET, { cookie: `${student.cookie}x` })).status,
+      (await call(meRoute.GET, { cookie: `${teacher.cookie}x` })).status,
       401,
     );
 
     const login = (password: string) =>
       call(loginRoute.POST, {
         method: "POST",
-        body: { email: student.email, password },
+        body: { email: teacher.email, password },
       });
     assert.equal((await login("password-123")).status, 200);
     assert.equal((await login("wrong-password")).status, 401);
@@ -131,28 +132,49 @@ test("teacher to student journey", { skip: !databaseUrl }, async (t) => {
   });
   const batchId: string = batch.data.id;
 
-  await t.test("batches are private to their members", async () => {
+  await t.test("classrooms are private to their teacher", async () => {
     const read = (cookie: string) =>
       call(batchRoute.GET, { cookie, params: { id: batchId } });
 
     assert.equal(batch.status, 201);
-    assert.equal(
-      (await post(batchesRoute.POST, student.cookie, undefined, { name: "X1" }))
-        .status,
-      403,
-    );
     assert.equal((await read(teacher.cookie)).status, 200);
     assert.equal((await read(otherTeacher.cookie)).status, 404);
-    assert.equal((await read(student.cookie)).status, 404);
+    assert.equal((await read("")).status, 401);
   });
 
-  const enrollment = await post(
-    enrollmentsRoute.POST,
-    teacher.cookie,
-    batchId,
-    { email: student.email },
-  );
-  assert.equal(enrollment.status, 201);
+  const enter = (code: string, cookie?: string) =>
+    call(studentRoute.POST, { method: "POST", cookie, body: { code } });
+  const joinCode: string = batch.data.joinCode;
+  const asStudent = (...joinCodes: string[]) => ({
+    role: "STUDENT" as const,
+    joinCodes,
+  });
+
+  await t.test("students enter several classrooms by code", async () => {
+    const second = await post(batchesRoute.POST, teacher.cookie, undefined, {
+      name: "2026B2",
+    });
+    const typed = `${joinCode.slice(0, 4)}-${joinCode.slice(4)}`.toLowerCase();
+    const first = await enter(typed);
+
+    assert.equal(first.status, 200);
+    assert.equal(first.data.name, "2026B1");
+    assert.match(first.setCookie, /HttpOnly/i);
+    assert.equal((await enter("ZZZZZZZZ")).status, 404);
+    assert.equal((await enter("short")).status, 400);
+
+    const both = await enter(second.data.joinCode, first.cookie);
+    assert.ok(both.cookie.includes(joinCode));
+    assert.ok(both.cookie.includes(second.data.joinCode));
+
+    const left = await call(studentRoute.DELETE, {
+      method: "DELETE",
+      cookie: both.cookie,
+      body: { code: joinCode },
+    });
+    assert.equal(left.cookie.includes(joinCode), false);
+    assert.ok(left.cookie.includes(second.data.joinCode));
+  });
 
   const course = await post(coursesRoute.POST, teacher.cookie, batchId, {
     title: "Data Structures",
@@ -188,8 +210,11 @@ test("teacher to student journey", { skip: !databaseUrl }, async (t) => {
     });
   const moveTo = (status: string, cookie = teacher.cookie) =>
     post(statusRoute.POST, cookie, revisionId, { status });
-  const readRevision = (cookie: string) =>
-    call(revisionRoute.GET, { cookie, params: { id: revisionId } });
+  const canStudentRead = (code: string) =>
+    getRevision(asStudent(code), revisionId).then(
+      () => true,
+      () => false,
+    );
 
   await t.test("publishing needs approval and resolved prerequisites", async () => {
     assert.equal(
@@ -202,9 +227,9 @@ test("teacher to student journey", { skip: !databaseUrl }, async (t) => {
       409,
     );
 
-    assert.equal((await readRevision(student.cookie)).status, 404);
+    assert.equal(await canStudentRead(joinCode), false);
     assert.equal((await moveTo("PUBLISHED")).status, 409);
-    assert.equal((await moveTo("IN_REVIEW", student.cookie)).status, 403);
+    assert.equal((await moveTo("IN_REVIEW", "")).status, 401);
     assert.equal((await moveTo("IN_REVIEW", otherTeacher.cookie)).status, 404);
     assert.equal((await moveTo("IN_REVIEW")).status, 200);
 
@@ -214,13 +239,24 @@ test("teacher to student journey", { skip: !databaseUrl }, async (t) => {
     // Approved, but still blocked by the MISSING prerequisite.
     assert.equal((await moveTo("PUBLISHED")).status, 409);
     await setPrerequisite(trees.data.id, recursion.data.id, "FOUND");
-    assert.equal((await readRevision(student.cookie)).status, 404);
+    assert.equal(await canStudentRead(joinCode), false);
     assert.equal((await moveTo("PUBLISHED")).status, 200);
   });
 
-  await t.test("only enrolled students read published material", async () => {
-    assert.equal((await readRevision(student.cookie)).status, 200);
-    assert.equal((await readRevision(outsider.cookie)).status, 404);
+  await t.test("only students with the current code read material", async () => {
+    assert.equal(await canStudentRead(joinCode), true);
+    assert.equal(await canStudentRead("ZZZZZZZZ"), false);
+    await assert.rejects(getRevision(asStudent(), revisionId));
+
+    // Stored topic by topic, and class by class inside each topic.
+    const [outline] = await listCourseOutlines(asStudent(joinCode), batchId);
+    assert.deepEqual(
+      outline.topics.map(({ title, lessons }) => [title, lessons.length]),
+      [
+        ["Binary Trees", 1],
+        ["Recursion", 0],
+      ],
+    );
 
     const edit = await call(revisionRoute.PATCH, {
       method: "PATCH",
@@ -230,12 +266,13 @@ test("teacher to student journey", { skip: !databaseUrl }, async (t) => {
     });
     assert.equal(edit.status, 409);
 
-    await call(enrollmentRoute.PATCH, {
-      method: "PATCH",
-      cookie: teacher.cookie,
-      body: { status: "REMOVED" },
-      params: { id: enrollment.data.id },
-    });
-    assert.equal((await readRevision(student.cookie)).status, 404);
+    const replaced = await post(
+      joinCodeRoute.POST,
+      teacher.cookie,
+      batchId,
+      undefined,
+    );
+    assert.equal(await canStudentRead(joinCode), false);
+    assert.equal(await canStudentRead(replaced.data.joinCode), true);
   });
 });

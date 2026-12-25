@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { Prisma } from "@/generated/prisma/client";
 import {
   assertCanManageBatch,
   getBatch,
@@ -10,6 +11,7 @@ import type { AuthUser } from "@/server/middleware/authentication";
 import {
   manageableBatch,
   viewableCourse,
+  type Viewer,
 } from "@/server/middleware/authorization";
 import type {
   CreateCourseInput,
@@ -28,7 +30,7 @@ export async function assertCanManageCourse(user: AuthUser, courseId: string) {
   }
 }
 
-export async function listCourses(user: AuthUser, batchId: string) {
+export async function listCourses(user: Viewer, batchId: string) {
   await getBatch(user, batchId); // 404 when the batch is not visible
 
   return prisma.course.findMany({
@@ -37,9 +39,56 @@ export async function listCourses(user: AuthUser, batchId: string) {
   });
 }
 
-export async function getCourse(user: AuthUser, id: string) {
+export async function getCourse(user: Viewer, id: string) {
   const course = await prisma.course.findFirst({
     where: { AND: [{ id }, viewableCourse(user)] },
+  });
+
+  if (!course) {
+    throw new NotFoundError("Course");
+  }
+
+  return course;
+}
+
+/** Loads topics in order, each with its classes in order. */
+function withTopicsAndClasses(viewer: Viewer) {
+  return {
+    topics: {
+      orderBy: [{ order: "asc" }, { createdAt: "asc" }],
+      include: {
+        lessons: {
+          where: viewer.role === "STUDENT" ? { isPublished: true } : {},
+          orderBy: [{ order: "asc" }, { createdAt: "asc" }],
+          select: {
+            id: true,
+            title: true,
+            isPublished: true,
+            _count: {
+              select: {
+                revisionMaterials: { where: { status: "PUBLISHED" } },
+              },
+            },
+          },
+        },
+      },
+    },
+  } satisfies Prisma.CourseInclude;
+}
+
+/** Everything in a classroom: courses, their topics, and their classes. */
+export async function listCourseOutlines(viewer: Viewer, batchId: string) {
+  return prisma.course.findMany({
+    where: { AND: [{ batchId }, viewableCourse(viewer)] },
+    include: withTopicsAndClasses(viewer),
+    orderBy: [{ order: "asc" }, { createdAt: "asc" }],
+  });
+}
+
+export async function getCourseOutline(viewer: Viewer, id: string) {
+  const course = await prisma.course.findFirst({
+    where: { AND: [{ id }, viewableCourse(viewer)] },
+    include: withTopicsAndClasses(viewer),
   });
 
   if (!course) {

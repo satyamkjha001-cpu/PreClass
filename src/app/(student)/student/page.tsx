@@ -1,57 +1,78 @@
-export default function StudentEntryPage() {
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import AppShell from "@/components/layout/AppShell";
+import ActionButton from "@/components/shared/ActionButton";
+import { Card, EmptyState, Loading } from "@/components/shared/ui";
+import { listBatches } from "@/modules/batches/batches.service";
+import JoinClassroomForm from "@/modules/batches/components/JoinClassroomForm";
+import { getStudentViewer } from "@/server/auth/current-user";
+
+export const metadata: Metadata = { title: "My classrooms | PreClass" };
+
+async function ClassroomList() {
+  const viewer = await getStudentViewer();
+  const { items } = await listBatches(viewer, { page: 1, limit: 100 });
+
+  if (items.length === 0) {
+    return (
+      <EmptyState>
+        No classrooms yet. Enter the code your teacher gave you.
+      </EmptyState>
+    );
+  }
+
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-50 px-6 py-12">
-      <section className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-        <p className="text-sm font-semibold tracking-wide text-indigo-600">
-          PRECLASS
-        </p>
+    <ul className="space-y-3">
+      {items.map((classroom) => (
+        <li key={classroom.id}>
+          <Card>
+            <div className="flex items-center justify-between gap-4">
+              <Link
+                href={`/student/classrooms/${classroom.id}`}
+                className="min-w-0 flex-1"
+              >
+                <span className="font-semibold text-indigo-600">
+                  {classroom.name}
+                </span>
+                {classroom.description && (
+                  <span className="mt-1 block text-sm text-slate-500">
+                    {classroom.description}
+                  </span>
+                )}
+              </Link>
+              <ActionButton
+                path="/api/student/classrooms"
+                method="DELETE"
+                body={{ code: classroom.joinCode }}
+                confirmMessage={`Remove ${classroom.name} from this device? You can enter it again with the code.`}
+              >
+                Leave
+              </ActionButton>
+            </div>
+          </Card>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
-        <h1 className="mt-6 text-3xl font-bold text-slate-900">
-          Enter your classroom
-        </h1>
-
-        <p className="mt-2 text-sm text-slate-500">
-          Enter your batch code and passcode to access your revision material.
-        </p>
-
-        <form className="mt-8 space-y-5">
-          <div>
-            <label htmlFor="batch-code" className="mb-2 block text-sm font-medium text-slate-700">
-              Batch code
-            </label>
-            <input
-              id="batch-code"
-              name="batchCode"
-              type="text"
-              placeholder="Enter batch code"
-              required
-              className="w-full rounded-lg border border-slate-300 px-4 py-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="passcode" className="mb-2 block text-sm font-medium text-slate-700">
-              Batch passcode
-            </label>
-            <input
-              id="passcode"
-              name="passcode"
-              type="password"
-              placeholder="Enter passcode"
-              required
-              className="w-full rounded-lg border border-slate-300 px-4 py-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
-            />
-          </div>
-
-          <button
-            type="button"
-            disabled
-            className="w-full cursor-not-allowed rounded-lg bg-indigo-600 px-4 py-3 text-sm font-semibold text-white opacity-70"
-          >
-            Classroom access coming soon
-          </button>
-        </form>
-      </section>
-    </main>
+export default function StudentPage() {
+  return (
+    <AppShell home="/student">
+      <h1 className="text-3xl font-bold text-slate-900">My classrooms</h1>
+      <p className="mt-2 text-slate-600">
+        Enter a classroom with its code. You can enter more than one, and this
+        device remembers them.
+      </p>
+      <div className="mt-8 grid items-start gap-8 lg:grid-cols-[1fr_20rem]">
+        <Suspense fallback={<Loading />}>
+          <ClassroomList />
+        </Suspense>
+        <Card>
+          <JoinClassroomForm />
+        </Card>
+      </div>
+    </AppShell>
   );
 }

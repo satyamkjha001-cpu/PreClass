@@ -7,6 +7,7 @@ import type { AuthUser } from "@/server/middleware/authentication";
 import {
   manageableBatch,
   viewableLesson,
+  type Viewer,
 } from "@/server/middleware/authorization";
 import type {
   CreateLessonInput,
@@ -25,7 +26,7 @@ export async function assertCanManageLesson(user: AuthUser, lessonId: string) {
   }
 }
 
-export async function listLessons(user: AuthUser, topicId: string) {
+export async function listLessons(user: Viewer, topicId: string) {
   await getTopic(user, topicId); // 404 when the topic is not visible
 
   return prisma.lesson.findMany({
@@ -35,7 +36,7 @@ export async function listLessons(user: AuthUser, topicId: string) {
   });
 }
 
-export async function getLesson(user: AuthUser, id: string) {
+export async function getLesson(user: Viewer, id: string) {
   const lesson = await prisma.lesson.findFirst({
     where: { AND: [{ id }, viewableLesson(user)] },
   });

@@ -57,9 +57,22 @@ Open http://localhost:3000.
 ## Current routes
 
 - `/` — Application landing page
-- `/login` — Initial teacher login interface
-- `/teacher` — Initial teacher dashboard
-- `/student` — Student batch-entry interface
+Teachers (account required):
+
+- `/login`, `/register`: teacher login, and registration with the invite code
+- `/teacher`: classrooms and their codes
+- `/teacher/classrooms/[classroomId]`: classroom code and courses
+- `/teacher/courses/[courseId]`: topics, and the classes of each topic
+- `/teacher/classes/[classId]`: prerequisites and revision material
+
+Students (no account, only a classroom code):
+
+- `/student`: enter a classroom, and the classrooms on this device
+- `/student/classrooms/[classroomId]`: published classes by course and topic
+- `/student/classes/[classId]`: prerequisites and revision material
+
+A "classroom" on screen is a `Batch` in the code, and a "class" is a `Lesson`.
+
 - `/api/health` — Application and database health
 
 ### API
@@ -70,8 +83,8 @@ Open http://localhost:3000.
 | `/api/users/me` | GET, PATCH |
 | `/api/batches` | GET, POST |
 | `/api/batches/[id]` | GET, PATCH |
-| `/api/batches/[id]/enrollments` | GET, POST |
-| `/api/enrollments/[id]` | PATCH |
+| `/api/batches/[id]/join-code` | POST |
+| `/api/student/classrooms` | POST, DELETE |
 | `/api/batches/[id]/courses` | GET, POST |
 | `/api/courses/[id]` | GET, PATCH, DELETE |
 | `/api/courses/[id]/topics` | GET, POST |

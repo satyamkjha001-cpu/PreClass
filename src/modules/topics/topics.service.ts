@@ -10,6 +10,7 @@ import type { AuthUser } from "@/server/middleware/authentication";
 import {
   manageableBatch,
   viewableCourse,
+  type Viewer,
 } from "@/server/middleware/authorization";
 import { wouldCreateCycle } from "./prerequisite-graph";
 import type {
@@ -32,7 +33,7 @@ export async function getManageableTopic(user: AuthUser, topicId: string) {
   return topic;
 }
 
-export async function listTopics(user: AuthUser, courseId: string) {
+export async function listTopics(user: Viewer, courseId: string) {
   await getCourse(user, courseId); // 404 when the course is not visible
 
   return prisma.topic.findMany({
@@ -41,10 +42,11 @@ export async function listTopics(user: AuthUser, courseId: string) {
   });
 }
 
-export async function getTopic(user: AuthUser, id: string) {
+export async function getTopic(user: Viewer, id: string) {
   const topic = await prisma.topic.findFirst({
     where: { id, course: viewableCourse(user) },
     include: {
+      course: { select: { batchId: true } },
       prerequisites: {
         // Students only see links the teacher has confirmed.
         where: user.role === "STUDENT" ? { status: "FOUND" } : undefined,

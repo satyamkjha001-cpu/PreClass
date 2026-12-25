@@ -22,14 +22,14 @@ export default function Navbar() {
             href="/login"
             className="rounded-lg px-4 py-2 text-sm font-semibold hover:bg-gray-100"
           >
-            Log in
+            Teacher login
           </Link>
 
           <Link
-            href="/register"
+            href="/student"
             className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
           >
-            Get Started
+            Enter classroom
           </Link>
         </div>
       </nav>
