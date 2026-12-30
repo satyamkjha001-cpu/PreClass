@@ -1,17 +1,18 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import AppShell from "@/components/layout/AppShell";
 import {
   BackLink,
   Card,
   EmptyState,
   Loading,
-  PdfLink,
 } from "@/components/shared/ui";
 import { listDocuments } from "@/modules/documents/documents.service";
 import { getLesson } from "@/modules/lessons/lessons.service";
 import QuestionBank from "@/modules/questions/components/QuestionBank";
 import { listAnswers } from "@/modules/questions/questions.service";
+import NotesView from "@/modules/revisions/components/NotesView";
 import { listRevisionContents } from "@/modules/revisions/revisions.service";
 import { getTopic } from "@/modules/topics/topics.service";
 import {
@@ -77,19 +78,29 @@ async function ClassDetails({ params }: ClassPageProps) {
       {documents.length > 0 && (
         <section className="mt-10">
           <h2 className="mb-4 text-lg font-semibold">Lecture PDFs</h2>
-          <Card>
-            <ul className="space-y-3">
-              {documents.map(({ id, title, pageCount }) => (
-                <li key={id}>
-                  <PdfLink id={id} title={title} />
-                  <span className="text-sm text-slate-500">
-                    {" "}
-                    — pages: {pageCount}
+          <ul className="grid gap-4 sm:grid-cols-2">
+            {documents.map(({ id, title, pageCount, summary }) => (
+              <li key={id}>
+                <Link
+                  href={`/student/documents/${id}`}
+                  className="block h-full rounded-xl border border-slate-200 bg-white p-6 transition hover:border-indigo-400"
+                >
+                  <span className="font-semibold text-slate-900">{title}</span>
+                  <span className="mt-1 block text-sm text-slate-500">
+                    Pages: {pageCount}
                   </span>
-                </li>
-              ))}
-            </ul>
-          </Card>
+                  {summary && (
+                    <span className="mt-3 line-clamp-3 text-sm leading-6 text-slate-600">
+                      {summary.overview}
+                    </span>
+                  )}
+                  <span className="mt-3 block text-sm font-medium text-indigo-600">
+                    {summary ? "Read summary and PDF" : "Read PDF"}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 
@@ -104,9 +115,9 @@ async function ClassDetails({ params }: ClassPageProps) {
             {revisions.map(({ id, title, content }) => (
               <Card key={id}>
                 <h3 className="font-semibold">{title}</h3>
-                <p className="mt-3 text-sm leading-6 whitespace-pre-wrap text-slate-700">
-                  {content}
-                </p>
+                <div className="mt-3">
+                  <NotesView content={content} />
+                </div>
               </Card>
             ))}
           </div>

@@ -50,15 +50,22 @@
       real Gemini on a small sample).
 - [x] Question bank: the AI answers new student questions and saves them for
       the topic (tried with real Gemini on a small sample).
+- [x] Teacher button that fills a topic with common questions and answers.
 - [x] Add a shared Google Doc or Drive PDF by link, to classes in several
       classrooms at once.
+- [x] Add all topics of a course: a ready-made DSA outline, AI for other
+      subjects.
+- [x] Upload up to 10 PDFs at once with suggested names, and rename them.
+- [x] AI summary of a PDF, shown to students after the teacher approves it.
+- [x] Student page with two tabs: the summary and the PDF.
+- [x] Full study notes written from one PDF, as a draft for teacher review.
 - [x] Unit tests, and an integration test of the teacher-to-student journey.
 
 ### Pending
 
 - [x] Teacher pages: classrooms, courses, topics, classes, material review.
 - [x] Student pages: enter by code, browse by topic and class, revise.
-- [ ] Login rate limiting.
+- [x] Login rate limiting: 10 wrong passwords per email in 15 minutes.
 - [ ] Email verification.
 - [ ] Cloudflare R2 storage (needed before going online).
 - [ ] Text from scanned PDFs.

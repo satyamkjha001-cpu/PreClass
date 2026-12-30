@@ -18,7 +18,12 @@ import {
   manageableBatch,
   type StudentViewer,
 } from "@/server/middleware/authorization";
-import { askForAnswer, cleanAnswer, type AiAnswer } from "./answer-ai";
+import {
+  askForAnswer,
+  askForStarterQuestions,
+  cleanAnswer,
+  type AiAnswer,
+} from "./answer-ai";
 import type {
   AskQuestionInput,
   UpdateQuestionInput,
@@ -28,8 +33,12 @@ import type {
 const MAX_AI_QUESTIONS_PER_HOUR = 30;
 // Only the best pages are sent to the AI instead of the whole PDF.
 const MAX_PAGES = 4;
+const MAX_STARTER_PAGES = 8;
 const MAX_PAGE_LENGTH = 6000;
 const MAX_LISTED = 200;
+// Marks that starter questions were requested. No typed question can have this
+// key, because normalizeText() removes the "!".
+const STARTER_KEY = "!starter";
 
 const VISIBLE = { in: ["UNCHECKED", "APPROVED"] } satisfies
   Prisma.EnumQuestionStatusFilter;
@@ -203,20 +212,13 @@ async function answerWithAi(
   const { id } = await reserveQuestion(topicId, question, questionKey);
 
   try {
-    // Only PDFs that students may open, so an answer never reveals a hidden one.
-    const pages = await prisma.documentPage.findMany({
-      where: {
-        text: { not: "" },
-        document: { isPublished: true, lesson: { topicId, isPublished: true } },
-      },
-      select: { pageNumber: true, text: true, documentId: true },
-    });
+    const pages = await findVisiblePages(topicId);
     const excerpts = findPages(question, pages, MAX_PAGES);
     const result = await askForAnswer({
       courseTitle: topic.course.title,
       topicTitle: topic.title,
       question,
-      excerpts: excerpts.map(({ text }) => text.slice(0, MAX_PAGE_LENGTH)),
+      excerpts: excerpts.map(shortenPage),
       alreadyAnswered: answers.slice(0, 30).map((answer) => answer.question),
     });
 
@@ -229,26 +231,7 @@ async function answerWithAi(
       throw offTopicError();
     }
 
-    const toRow = (answer: AiAnswer) => {
-      const sources = [...new Set(answer.excerptNumbers)].flatMap(
-        (number) => excerpts[number - 1] ?? [],
-      );
-      const documentId = sources[0]?.documentId ?? null;
-
-      return {
-        ...cleanAnswer(answer),
-        status: "UNCHECKED" as const,
-        aiModel: result.model,
-        documentId,
-        pageNumbers: sources
-          .filter((page) => page.documentId === documentId)
-          .map((page) => page.pageNumber)
-          .sort((a, b) => a - b),
-      };
-    };
-    const [main, ...related] = result.answers
-      .map(toRow)
-      .filter((row) => row.question && row.shortAnswer);
+    const [main, ...related] = toRows(result, excerpts);
 
     if (!main) {
       throw aiErrors.noAnswer();
@@ -289,6 +272,140 @@ async function answerWithAi(
   }
 }
 
+type Page = { pageNumber: number; text: string; documentId: string };
+
+const shortenPage = ({ text }: Page) => text.slice(0, MAX_PAGE_LENGTH);
+
+/** Only PDFs students may open, so an answer never reveals a hidden one. */
+function findVisiblePages(topicId: string): Promise<Page[]> {
+  return prisma.documentPage.findMany({
+    where: {
+      text: { not: "" },
+      document: { isPublished: true, lesson: { topicId, isPublished: true } },
+    },
+    select: { pageNumber: true, text: true, documentId: true },
+    orderBy: [{ document: { createdAt: "asc" } }, { pageNumber: "asc" }],
+  });
+}
+
+/** Turns the AI's answers into database rows, without unusable ones. */
+function toRows(
+  { model, answers }: { model: string; answers: AiAnswer[] },
+  excerpts: Page[],
+) {
+  return answers
+    .map((answer) => {
+      const sources = [...new Set(answer.excerptNumbers)].flatMap(
+        (number) => excerpts[number - 1] ?? [],
+      );
+      const documentId = sources[0]?.documentId ?? null;
+
+      return {
+        ...cleanAnswer(answer),
+        status: "UNCHECKED" as const,
+        aiModel: model,
+        documentId,
+        pageNumbers: sources
+          .filter((page) => page.documentId === documentId)
+          .map((page) => page.pageNumber)
+          .sort((a, b) => a - b),
+      };
+    })
+    .filter((row) => row.question && row.shortAnswer);
+}
+
+/**
+ * Fills a topic with common questions, so students find an answer without
+ * waiting for the AI. They are marked as not checked, like other AI answers.
+ */
+export async function addStarterQuestions(user: AuthUser, topicId: string) {
+  await getManageableTopic(user, topicId);
+
+  const topic = await prisma.topic.findUniqueOrThrow({
+    where: { id: topicId },
+    select: {
+      title: true,
+      course: { select: { title: true } },
+      questions: {
+        // Hidden ones too, so the AI does not write them again.
+        where: { status: { in: ["UNCHECKED", "APPROVED", "HIDDEN"] } },
+        select: { question: true },
+        orderBy: { createdAt: "desc" },
+        take: 100,
+      },
+    },
+  });
+  const marker = await reserveStarterRequest(topicId);
+
+  try {
+    const pages = await findVisiblePages(topicId);
+    const matching = findPages(topic.title, pages, MAX_STARTER_PAGES);
+    const excerpts =
+      matching.length > 0 ? matching : pages.slice(0, MAX_STARTER_PAGES);
+    const result = await askForStarterQuestions({
+      courseTitle: topic.course.title,
+      topicTitle: topic.title,
+      excerpts: excerpts.map(shortenPage),
+      alreadyAnswered: topic.questions.map(({ question }) => question),
+    });
+    const { count } = await prisma.question.createMany({
+      data: toRows(result, excerpts).map((row) => ({
+        ...row,
+        topicId,
+        questionKey: normalizeText(row.question),
+      })),
+      skipDuplicates: true,
+    });
+
+    if (count === 0) {
+      throw new ConflictError("The AI found no new common questions");
+    }
+
+    return { added: count };
+  } catch (error) {
+    await prisma.question.deleteMany({ where: { id: marker.id } });
+    throw error;
+  }
+}
+
+/**
+ * Saves a marker that is never shown. It stops a double click from paying
+ * twice, and it stays for a few minutes to limit new requests.
+ */
+async function reserveStarterRequest(topicId: string) {
+  await prisma.question.deleteMany({
+    where: {
+      topicId,
+      questionKey: STARTER_KEY,
+      createdAt: { lt: new Date(Date.now() - AI_WAIT_MINUTES * 60 * 1000) },
+    },
+  });
+
+  try {
+    return await prisma.question.create({
+      data: { topicId, question: "", questionKey: STARTER_KEY },
+      select: { id: true },
+    });
+  } catch (error) {
+    if (isDuplicate(error)) {
+      throw new AppError(
+        `Common questions were just requested. Wait ${AI_WAIT_MINUTES} minutes before asking for more`,
+        HTTP_STATUS.TOO_MANY_REQUESTS,
+        "TOO_MANY_REQUESTS",
+      );
+    }
+
+    throw error;
+  }
+}
+
+function isDuplicate(error: unknown) {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === "P2002"
+  );
+}
+
 /** Saves the question first, so two students cannot pay for the same one. */
 async function reserveQuestion(
   topicId: string,
@@ -307,10 +424,7 @@ async function reserveQuestion(
       select: { id: true },
     });
   } catch (error) {
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === "P2002"
-    ) {
+    if (isDuplicate(error)) {
       assertAnswered("ANSWERING");
     }
 

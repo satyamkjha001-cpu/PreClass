@@ -23,6 +23,11 @@ enum DocumentStatus {
   FAILED
 }
 
+enum SummaryStatus {
+  DRAFT
+  APPROVED
+}
+
 enum RevisionStatus {
   DRAFT
   IN_REVIEW

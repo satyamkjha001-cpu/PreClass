@@ -45,6 +45,10 @@ export default function MaterialForm({
         error={errors.content?.message}
         {...register("content")}
       />
+      <p className="text-sm text-slate-500">
+        Start a line with ## for a heading or - for a list. Put ``` on the line
+        before and after code.
+      </p>
       <FormError>{errors.root?.message}</FormError>
       <SubmitButton isPending={isPending}>
         {material ? "Save changes" : "Add material"}

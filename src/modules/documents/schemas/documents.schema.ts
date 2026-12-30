@@ -1,6 +1,12 @@
 import { z } from "zod";
-import { titleSchema, uuidSchema } from "@/lib/validations/common.schema";
+import {
+  hasChanges,
+  NO_CHANGES_MESSAGE,
+  titleSchema,
+  uuidSchema,
+} from "@/lib/validations/common.schema";
 import { parseGoogleLink } from "../google-file";
+import { summarySchema } from "../summary";
 
 export const MAX_DOCUMENT_BYTES = 20 * 1024 * 1024; // 20 MB
 
@@ -13,6 +19,7 @@ export const uploadDocumentSchema = z.strictObject({
     .min(1, "The file is empty")
     .max(MAX_DOCUMENT_BYTES, "The file cannot exceed 20 MB")
     .mime("application/pdf", "Only PDF files are allowed"),
+  isPublished: z.stringbool().default(false), // Forms only send text.
 });
 
 export const importDocumentSchema = z.strictObject({
@@ -33,10 +40,17 @@ export const importDocumentSchema = z.strictObject({
   isPublished: z.boolean().default(false),
 });
 
-export const updateDocumentSchema = z.strictObject({
-  isPublished: z.boolean(),
-});
+export const updateDocumentSchema = z
+  .strictObject({ title: titleSchema, isPublished: z.boolean() })
+  .partial()
+  .refine(hasChanges, NO_CHANGES_MESSAGE);
+
+export const updateSummarySchema = z.union([
+  z.strictObject({ status: z.enum(["DRAFT", "APPROVED"]) }),
+  z.strictObject({ summary: summarySchema }),
+]);
 
 export type ImportDocumentInput = z.infer<typeof importDocumentSchema>;
+export type UpdateSummaryInput = z.infer<typeof updateSummarySchema>;
 export type UpdateDocumentInput = z.infer<typeof updateDocumentSchema>;
 export type UploadDocumentInput = z.infer<typeof uploadDocumentSchema>;

@@ -10,6 +10,8 @@ import {
   PdfLink,
 } from "@/components/shared/ui";
 import ImportPdfForm from "@/modules/documents/components/ImportPdfForm";
+import RenamePdfForm from "@/modules/documents/components/RenamePdfForm";
+import SummaryPanel from "@/modules/documents/components/SummaryPanel";
 import UploadPdfForm from "@/modules/documents/components/UploadPdfForm";
 import { listDocuments } from "@/modules/documents/documents.service";
 import {
@@ -20,6 +22,7 @@ import MaterialActions, {
   STATUS_LABELS,
 } from "@/modules/revisions/components/MaterialActions";
 import MaterialForm from "@/modules/revisions/components/MaterialForm";
+import NotesView from "@/modules/revisions/components/NotesView";
 import QuestionCard from "@/modules/questions/components/QuestionCard";
 import { listQuestions } from "@/modules/questions/questions.service";
 import { listRevisionContents } from "@/modules/revisions/revisions.service";
@@ -113,6 +116,31 @@ async function ClassDetails({ params }: ClassPageProps) {
                         Suggest prerequisites
                       </ActionButton>
                     )}
+                    {document.status === "PROCESSED" && (
+                      <ActionButton
+                        path={`/api/documents/${document.id}/summary`}
+                        method="POST"
+                        confirmMessage={
+                          document.summary
+                            ? "Replace the current summary? Students cannot see the new one until you approve it."
+                            : undefined
+                        }
+                        pendingText="Writing the summary… this can take a minute"
+                      >
+                        {document.summary
+                          ? "Write summary again"
+                          : "Write AI summary"}
+                      </ActionButton>
+                    )}
+                    {document.status === "PROCESSED" && (
+                      <ActionButton
+                        path={`/api/documents/${document.id}/notes`}
+                        method="POST"
+                        pendingText="Writing full notes… this can take a few minutes"
+                      >
+                        Write notes from PDF
+                      </ActionButton>
+                    )}
                     <ActionButton
                       path={`/api/documents/${document.id}`}
                       method="PATCH"
@@ -130,6 +158,26 @@ async function ClassDetails({ params }: ClassPageProps) {
                       Delete
                     </ActionButton>
                   </div>
+                  {document.summary && (
+                    <SummaryPanel
+                      documentId={document.id}
+                      summary={document.summary}
+                      isApproved={document.summaryStatus === "APPROVED"}
+                    />
+                  )}
+                  <details className="mt-4">
+                    <summary className="cursor-pointer text-sm font-medium text-slate-700">
+                      Rename
+                    </summary>
+                    <div className="mt-3">
+                      {/* A new key loads the saved name into the form again. */}
+                      <RenamePdfForm
+                        key={document.title}
+                        id={document.id}
+                        title={document.title}
+                      />
+                    </div>
+                  </details>
                 </Card>
               </li>
             ))}
@@ -137,7 +185,12 @@ async function ClassDetails({ params }: ClassPageProps) {
         )}
         <div className="space-y-4">
           <Card>
-            <UploadPdfForm lessonId={classId} />
+            <UploadPdfForm
+              lessonId={classId}
+              topicTitle={topic.title}
+              isClassPublished={lesson.isPublished}
+              usedTitles={documents.map(({ title }) => title)}
+            />
           </Card>
           <Card>
             <h3 className="mb-4 font-semibold">Add from Google</h3>
@@ -221,9 +274,14 @@ async function ClassDetails({ params }: ClassPageProps) {
                 ["DRAFT", "IN_REVIEW"].includes(material.status) &&
                 ". Check the facts before approving"}
             </p>
-            <p className="my-4 text-sm leading-6 whitespace-pre-wrap text-slate-700">
-              {material.content}
-            </p>
+            <details className="my-4" open={material.content.length < 1500}>
+              <summary className="cursor-pointer text-sm font-medium text-slate-700">
+                Read
+              </summary>
+              <div className="mt-4">
+                <NotesView content={material.content} />
+              </div>
+            </details>
             <MaterialActions id={material.id} status={material.status} />
             {material.status !== "PUBLISHED" && (
               <details className="mt-4">
@@ -247,11 +305,12 @@ async function ClassDetails({ params }: ClassPageProps) {
           </Card>
         ))}
         <Card>
-          <h3 className="font-semibold">Write notes with AI</h3>
+          <h3 className="font-semibold">Write “Revise first” notes with AI</h3>
           <p className="mt-1 mb-4 text-sm text-slate-500">
             The AI drafts notes about the topics under “Revise first”, using
-            this class&apos;s PDFs. Students see them only after you approve and
-            publish.
+            this class&apos;s PDFs. For notes about the lecture itself, use “Write
+            notes from PDF” beside a PDF. Students see notes only after you
+            approve and publish.
           </p>
           <div className="flex *:text-left">
             <ActionButton
@@ -274,6 +333,15 @@ async function ClassDetails({ params }: ClassPageProps) {
         The AI answers new questions right away, and every class in {topic.title}{" "}
         shares the answers. Students see “Not checked yet” until you approve.
       </p>
+      <div className="mb-4 flex *:text-left">
+        <ActionButton
+          path={`/api/topics/${topic.id}/questions`}
+          method="POST"
+          pendingText="Writing questions… this can take a few minutes"
+        >
+          Add common questions with AI
+        </ActionButton>
+      </div>
       {questions.length === 0 ? (
         <EmptyState>No questions yet.</EmptyState>
       ) : (

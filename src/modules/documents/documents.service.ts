@@ -5,6 +5,7 @@ import {
   assertCanManageLessons,
   getLesson,
 } from "@/modules/lessons/lessons.service";
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/server/db/prisma";
 import { NotFoundError } from "@/server/errors/app-error";
 import type { AuthUser } from "@/server/middleware/authentication";
@@ -17,6 +18,7 @@ import { fileStorage } from "@/server/storage/file-storage";
 import { deleteWithFiles } from "./document-files";
 import { downloadGooglePdf } from "./google-link";
 import { extractPdfPages } from "./pdf-text";
+import { summarySchema } from "./summary";
 import type {
   ImportDocumentInput,
   UpdateDocumentInput,
@@ -34,8 +36,28 @@ const publicDocumentSelect = {
   failureReason: true,
   isPublished: true,
   suggestionsRequestedAt: true,
+  summary: true,
+  summaryStatus: true,
   createdAt: true,
 } as const;
+
+type DocumentRow = Prisma.DocumentGetPayload<{
+  select: typeof publicDocumentSelect;
+}>;
+
+/** Students never receive a summary that the teacher has not approved. */
+function withVisibleSummary<Row extends DocumentRow>(viewer: Viewer, row: Row) {
+  const isVisible =
+    viewer.role !== "STUDENT" || row.summaryStatus === "APPROVED";
+
+  return {
+    ...row,
+    summary: isVisible
+      ? (summarySchema.safeParse(row.summary).data ?? null)
+      : null,
+    summaryStatus: isVisible ? row.summaryStatus : null,
+  };
+}
 
 /** Throws a 404 error unless the user may manage this document. */
 async function assertCanManageDocument(user: AuthUser, id: string) {
@@ -52,17 +74,38 @@ async function assertCanManageDocument(user: AuthUser, id: string) {
 export async function listDocuments(viewer: Viewer, lessonId: string) {
   await getLesson(viewer, lessonId); // 404 when the class is not visible
 
-  return prisma.document.findMany({
+  const documents = await prisma.document.findMany({
     where: { AND: [{ lessonId }, viewableDocument(viewer)] },
     select: publicDocumentSelect,
     orderBy: { createdAt: "asc" },
   });
+
+  return documents.map((document) => withVisibleSummary(viewer, document));
+}
+
+/** One PDF with its class, for the page where students read it. */
+export async function getDocument(viewer: Viewer, id: string) {
+  const document = await prisma.document.findFirst({
+    where: { AND: [{ id }, viewableDocument(viewer)] },
+    select: {
+      ...publicDocumentSelect,
+      lesson: {
+        select: { id: true, title: true, topic: { select: { title: true } } },
+      },
+    },
+  });
+
+  if (!document) {
+    throw new NotFoundError("Document");
+  }
+
+  return withVisibleSummary(viewer, document);
 }
 
 export async function uploadDocument(
   user: AuthUser,
   lessonId: string,
-  { title, file }: UploadDocumentInput,
+  { title, file, isPublished }: UploadDocumentInput,
 ) {
   await assertCanManageLesson(user, lessonId);
 
@@ -70,7 +113,7 @@ export async function uploadDocument(
     title,
     fileName: file.name,
     bytes: new Uint8Array(await file.arrayBuffer()),
-    isPublished: false,
+    isPublished,
   });
 
   return document;

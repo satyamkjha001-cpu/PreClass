@@ -7,6 +7,7 @@ import { BackLink, Card, EmptyState, Loading } from "@/components/shared/ui";
 import { getCourseOutline } from "@/modules/courses/courses.service";
 import CreateClassForm from "@/modules/lessons/components/CreateClassForm";
 import CreateTopicForm from "@/modules/topics/components/CreateTopicForm";
+import { isDsaCourse } from "@/modules/topics/dsa-outline";
 import {
   orNotFound,
   parsePageId,
@@ -95,9 +96,30 @@ async function CourseDetails({ params }: CoursePageProps) {
             ))}
           </div>
         )}
-        <Card>
-          <CreateTopicForm courseId={courseId} />
-        </Card>
+        <div className="space-y-4">
+          <Card>
+            <h2 className="font-semibold">Add all topics</h2>
+            <p className="mt-1 mb-4 text-sm text-slate-500">
+              {isDsaCourse(course.title)
+                ? "Adds the usual DSA topics in teaching order, with what to revise first."
+                : `The AI lists the usual topics of “${course.title}”. Delete those you do not need.`}{" "}
+              Each new topic gets a hidden “Class 1”, ready for your PDFs. Your
+              own topics stay as they are.
+            </p>
+            <div className="flex *:text-left">
+              <ActionButton
+                path={`/api/courses/${courseId}/topics/outline`}
+                method="POST"
+                pendingText="Adding topics… this can take a minute"
+              >
+                Add all topics
+              </ActionButton>
+            </div>
+          </Card>
+          <Card>
+            <CreateTopicForm courseId={courseId} />
+          </Card>
+        </div>
       </div>
     </>
   );

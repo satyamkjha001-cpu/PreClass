@@ -14,3 +14,7 @@ twice. Students ask without an account; nothing records who asked.
   edit, hide or delete them. A hidden question is not answered again.
 - A classroom can send 30 new questions to the AI per hour. Saved answers do
   not count.
+
+A teacher can also fill a topic with about ten common questions in one AI
+request, so students wait less. They are marked as not checked too. A hidden
+marker row (`!starter`) limits this to one request in five minutes for each topic.

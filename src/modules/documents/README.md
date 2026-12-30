@@ -19,3 +19,8 @@ at once. The file must be shared with "Anyone with the link". The server takes
 only the file ID from the link and follows redirects only to Google's download
 addresses. Each class gets its own copy; later changes in Google are not
 copied. Drive folders are not supported.
+
+AI summaries (`summaries.service.ts`) have fixed parts, described in
+`summary.ts`. A new summary is a DRAFT that only the teacher sees. Students see
+it after the teacher approves or edits it. `pdf-title.ts` suggests a readable
+name for an uploaded file.

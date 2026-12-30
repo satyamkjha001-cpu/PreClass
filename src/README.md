@@ -82,7 +82,8 @@ Students (no account, only a classroom code):
 
 - `/student`: enter a classroom, and the classrooms on this device
 - `/student/classrooms/[classroomId]`: published classes by course and topic
-- `/student/classes/[classId]`: prerequisites and revision material
+- `/student/classes/[classId]`: prerequisites, PDFs, revision material and questions
+- `/student/documents/[documentId]`: a PDF and its approved summary
 
 A "classroom" on screen is a `Batch` in the code, and a "class" is a `Lesson`.
 
@@ -111,10 +112,14 @@ A "classroom" on screen is a `Batch` in the code, and a "class" is a `Lesson`.
 | `/api/documents/[id]` | PATCH, DELETE |
 | `/api/documents/[id]/file` | GET |
 | `/api/documents/import` | POST (from a Google link) |
+| `/api/documents/[id]/notes` | POST (AI request) |
+| `/api/documents/[id]/summary` | POST (AI request), PATCH |
+| `/api/courses/[id]/topics/outline` | POST (AI request, except for DSA) |
 | `/api/documents/[id]/suggestions` | POST (AI request) |
 | `/api/suggestions/[id]` | PATCH |
 | `/api/lessons/[id]/questions` | POST (students; AI request for a new question) |
 | `/api/questions/[id]` | PATCH, DELETE |
+| `/api/topics/[id]/questions` | POST (AI request for common questions) |
 | `/api/revisions/[id]` | GET, PATCH, DELETE |
 | `/api/revisions/[id]/status` | POST |
 

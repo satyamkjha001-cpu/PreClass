@@ -23,6 +23,12 @@ model Document {
   // When the AI was last asked about this PDF. Prevents paying twice.
   suggestionsRequestedAt DateTime? @db.Timestamptz(3)
 
+  // AI summary (see summary.ts). Students see it only when it is approved.
+  summary            Json?
+  summaryStatus      SummaryStatus?
+  summaryModel       String?
+  summaryRequestedAt DateTime?      @db.Timestamptz(3)
+
   lessonId String @db.Uuid
   lesson   Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
 

@@ -39,6 +39,7 @@ test("question bank", { skip: !databaseUrl }, async (t) => {
 
   const registerRoute = await import("@/app/api/auth/register/route");
   const askRoute = await import("@/app/api/lessons/[id]/questions/route");
+  const starterRoute = await import("@/app/api/topics/[id]/questions/route");
   const questionRoute = await import("@/app/api/questions/[id]/route");
   const { listAnswers } = await import("@/modules/questions/questions.service");
   const { CLASSROOM_COOKIE } = await import("@/server/auth/classroom-cookie");
@@ -251,6 +252,52 @@ test("question bank", { skip: !databaseUrl }, async (t) => {
     const answers = await listAnswers(viewer, lesson.id);
     assert.ok(answers.length > 0);
     assert.ok(answers.every(({ document }) => document === null));
+  });
+
+  await t.test("a teacher fills the topic with common questions", async () => {
+    const add = async (cookie = teacher.cookie) =>
+      (
+        await send(starterRoute.POST, {
+          method: "POST",
+          cookie,
+          params: { id: topic.id },
+        })
+      ).status;
+    const questions = async () =>
+      (await listAnswers(viewer, lesson.id)).map(({ question }) => question);
+    const before = await questions();
+    ai.requests.length = 0;
+    assert.equal(await add(student), 401);
+    assert.equal(await add(otherTeacher.cookie), 404);
+    assert.equal(ai.requests.length, 0);
+
+    // A failure can be retried right away and leaves nothing behind.
+    ai.reply = aiError(500);
+    assert.equal(await add(), 503);
+    ai.reply = chatAnswer({ answers: [] });
+    assert.equal(await add(), 409);
+    assert.deepEqual(await questions(), before);
+
+    ai.requests.length = 0;
+    ai.reply = {
+      ...chatAnswer({
+        answers: [
+          aiAnswer("What is direct recursion?"),
+          aiAnswer("What is DIRECT recursion"),
+          aiAnswer("Why a base case?"), // Already saved
+        ],
+      }),
+      delayMs: 200,
+    };
+    assert.deepEqual((await Promise.all([add(), add()])).sort(), [201, 429]);
+    assert.equal(ai.requests.length, 1);
+    assert.match(ai.requests[0], /Why a base case\?/);
+    assert.deepEqual(
+      (await questions()).sort(),
+      [...before, "What is direct recursion?"].sort(),
+    );
+    assert.equal((await ask("what is direct recursion")).data.type, "answer");
+    assert.equal(ai.requests.length, 1);
   });
 
   await t.test("a classroom has an hourly limit for new questions", async () => {
