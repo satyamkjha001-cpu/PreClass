@@ -6,6 +6,31 @@ import { AppError } from "./app-error";
 import { HTTP_STATUS } from "@/server/http/http-status";
 import { errorResponse } from "@/server/http/api-response";
 
+/**
+ * Two transactions clashed and the database stopped one of them. Prisma
+ * reports this as P2034, but when it happens at COMMIT the PostgreSQL adapter
+ * throws its own error, without a Prisma code.
+ */
+function isTransactionConflict(error: unknown): boolean {
+  if (error instanceof Prisma.PrismaClientKnownRequestError) {
+    return error.code === "P2034";
+  }
+
+  return (
+    error instanceof Error &&
+    error.name === "DriverAdapterError" &&
+    (error.cause as { kind?: unknown } | undefined)?.kind ===
+      "TransactionWriteConflict"
+  );
+}
+
+const changedMeanwhile = () =>
+  errorResponse(
+    "The data was changed by another request. Please try again",
+    null,
+    HTTP_STATUS.CONFLICT,
+  );
+
 export function handleApiError(error: unknown) {
   if (error instanceof AppError) {
     return errorResponse(
@@ -26,6 +51,10 @@ export function handleApiError(error: unknown) {
     );
   }
 
+  if (isTransactionConflict(error)) {
+    return changedMeanwhile();
+  }
+
   // Database errors with a clear meaning. These also cover race conditions
   // that a "check first, then write" in a service cannot prevent.
   if (error instanceof Prisma.PrismaClientKnownRequestError) {
@@ -42,12 +71,8 @@ export function handleApiError(error: unknown) {
     }
 
     // P2003: it refers to something that was deleted in the meantime.
-    if (error.code === "P2034" || error.code === "P2003") {
-      return errorResponse(
-        "The data was changed by another request. Please try again",
-        null,
-        HTTP_STATUS.CONFLICT,
-      );
+    if (error.code === "P2003") {
+      return changedMeanwhile();
     }
   }
 

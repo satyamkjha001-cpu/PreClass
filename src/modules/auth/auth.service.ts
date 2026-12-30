@@ -11,7 +11,15 @@ import {
   UnauthorizedError,
 } from "@/server/errors/app-error";
 import { hashPassword, verifyPassword } from "@/server/security/password";
+import {
+  clearAttempts,
+  countAttempt,
+  rateLimitKey,
+} from "@/server/security/rate-limit";
 import type { LoginInput, RegisterInput } from "./schemas/auth.schema";
+
+// Wrong passwords allowed for one email address.
+const LOGIN_LIMIT = { attempts: 10, minutes: 15 };
 
 /** Compares in constant time; hashing first makes the lengths equal. */
 function isTeacherInviteCode(code: string): boolean {
@@ -55,6 +63,10 @@ export async function register(input: RegisterInput) {
 }
 
 export async function login({ email, password }: LoginInput) {
+  // Counted for unknown emails too, so the limit does not reveal accounts.
+  const limitKey = rateLimitKey("login", email);
+  await countAttempt(limitKey, LOGIN_LIMIT);
+
   const account = await prisma.user.findUnique({
     where: { email },
     select: { id: true, role: true, passwordHash: true },
@@ -66,6 +78,8 @@ export async function login({ email, password }: LoginInput) {
   if (!account || !isValid || account.role === "STUDENT") {
     throw new UnauthorizedError("Incorrect email or password");
   }
+
+  await clearAttempts(limitKey);
 
   return {
     user: await getProfile(account),

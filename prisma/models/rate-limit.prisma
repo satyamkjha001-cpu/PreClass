@@ -1,0 +1,10 @@
+// Counts attempts, for example wrong passwords. See rate-limit.ts.
+model RateLimit {
+  // A hash, so the table does not store email addresses.
+  keyHash  String   @id
+  attempts Int
+  resetsAt DateTime @db.Timestamptz(3)
+
+  @@index([resetsAt])
+  @@map("rate_limits")
+}
